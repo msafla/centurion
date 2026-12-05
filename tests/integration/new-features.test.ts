@@ -546,6 +546,19 @@ describe('evidence', () => {
       headers: readHeaders,
     });
     expect(download.headers['content-disposition']).toContain('ev il_.pdf');
+
+    // A name stored by an older version or a restored backup is sanitized again on download.
+    runtime.db.db
+      .prepare('UPDATE occurrence_evidence SET original_name = ? WHERE id = ?')
+      .run('a"\r\nX-Injected: 1\r\n.pdf', dto.id);
+    const restored = await app.inject({
+      method: 'GET',
+      url: `/api/plans/${planId}/occurrences/${id}/evidence/${dto.id}/download`,
+      headers: readHeaders,
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.headers['x-injected']).toBeUndefined();
+    expect(restored.headers['content-disposition']).toBe('attachment; filename="a___X-Injected_ 1__.pdf"');
   });
 
   it('rejects missing file, bad type, empty and oversized uploads', async () => {

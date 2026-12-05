@@ -131,6 +131,10 @@ CENTURION est mono-utilisateur : pas de comptes, pas de SSO, pas de rôles. Le j
 - MCP stdio uniquement (pas de transport réseau).
 - Voir `docs/process/EXECUTION.md` pour l'état exact de l'implémentation.
 
+## Versions et contributions
+
+Historique des versions : [`CHANGELOG.md`](CHANGELOG.md). Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md). Vulnérabilités : [`SECURITY.md`](SECURITY.md) (signalement privé).
+
 ## Licence
 
 Code MIT (`LICENSE`). Police Poppins sous SIL Open Font License 1.1 (`licences/Poppins-OFL.txt`).

@@ -1,0 +1,20 @@
+name: Évolution / Feature request
+description: Proposer une évolution / Suggest an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        CENTURION reste volontairement mono-utilisateur et local (voir « Limites et hors périmètre » dans le README).
+        CENTURION is single-user and local by design (see the README's scope section).
+  - type: textarea
+    id: need
+    attributes:
+      label: Besoin / Need
+      description: Quel problème cherchez-vous à résoudre ? / What problem are you solving?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition / Proposal

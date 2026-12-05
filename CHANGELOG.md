@@ -1,0 +1,49 @@
+# Changelog
+
+Toutes les évolutions notables de CENTURION sont consignées ici.
+Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ;
+versions : [SemVer](https://semver.org/lang/fr/).
+
+## [Non publié]
+
+## [1.0.0] - 2026-12-05
+
+Première version publique.
+
+### Ajouté
+
+- Plan annuel de contrôles cyber/IT avec occurrences récurrentes (mensuel,
+  trimestriel, semestriel, annuel ou dates explicites) générées depuis une date
+  d'ancrage, avec aperçu versionné avant application.
+- Réalisations auditées (conformité, date, commentaire, référence de preuve) ;
+  les corrections gardent leur identifiant et sont journalisées avant/après.
+- Justificatifs uploadés (PDF, PNG, JPEG, TXT, ≤ 5 MiB) stockés sous un nom
+  aléatoire avec leur hash SHA-256.
+- Tendances multi-années, mapping manuel de clauses de référentiels (exemples
+  ISO 27001 et ISAE 3402), recherche globale, archivage des contrôles.
+- Exports CSV et rapport PDF bornés ; import CSV/XLSX revu puis appliqué de
+  façon atomique.
+- Sauvegardes cohérentes, catalogue externe, rétention des sauvegardes
+  automatiques et restauration journalisée avec reprise après arrêt.
+- Serveur MCP stdio en lecture seule par défaut (dix outils) ; les outils
+  d'écriture s'activent par permission dans l'UI et ne créent que des
+  propositions soumises à approbation explicite.
+- Image Docker durcie : distroless Debian 13, non-root (UID 65532), système de
+  fichiers en lecture seule, `cap_drop: [ALL]`, port publié sur `127.0.0.1`.
+- CI GitHub : typecheck, lint, 177 tests, 9 scénarios E2E Playwright, build et
+  smoke test de l'image, scan Trivy.
+- Jeu de démonstration reproductible (plan 2028, horloge fixe) et notice
+  d'utilisation illustrée en français.
+
+### Sécurité
+
+- Dépendances mises à jour : `fastify` 5.12.8, `react-router-dom` 7.18.7,
+  `@modelcontextprotocol/server-legacy` 2.4.0, et correctifs transitifs
+  (`cross-spawn`, `rimraf`). `npm audit --omit=dev --audit-level=high` passe.
+  Reste un avis de sévérité modérée sur la chaîne de dépendances d'`exceljs`
+  4.4.0 (`archiver`, `glob`, `uuid`), sans correctif publié compatible.
+- Le nom de fichier d'un justificatif est de nouveau assaini au
+  téléchargement (`Content-Disposition`), y compris pour des données issues
+  d'une sauvegarde restaurée.
+
+[1.0.0]: https://github.com/msafla/centurion/releases/tag/v1.0.0

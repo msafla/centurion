@@ -94,7 +94,7 @@ export function registerEvidenceRoutes(app: FastifyInstance, runtime: Runtime): 
     const stream = createReadStream(path);
     return reply
       .type(evidence.mime_type)
-      .header('Content-Disposition', `attachment; filename="${evidence.original_name.replace(/"/g, '')}"`)
+      .header('Content-Disposition', `attachment; filename="${safeName(evidence.original_name)}"`)
       .send(stream);
   });
 

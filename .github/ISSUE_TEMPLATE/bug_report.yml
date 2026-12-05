@@ -1,0 +1,45 @@
+name: Bug
+description: Signaler un comportement incorrect / Report a bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pas de vulnérabilité ici : voir SECURITY.md (signalement privé).
+        Do not report vulnerabilities here: see SECURITY.md (private reporting).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Tag ou commit utilisé / Tag or commit
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode d'exécution / How it runs
+      options:
+        - Docker (compose)
+        - Node.js (npm run start / dev)
+        - Serveur MCP / MCP server
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu et obtenu / Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journaux / Logs
+      description: Retirez toute donnée sensible / Remove any sensitive data
+      render: text
