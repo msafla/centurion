@@ -44,7 +44,10 @@
     max-width: 1120px; margin: 0 auto; padding: 12px 24px;
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
   }
-  .brand { color: var(--violet); font-weight: 600; font-size: 1.05rem; letter-spacing: -0.02em; text-decoration: none; }
+  .brand { display: inline-flex; align-items: center; text-decoration: none; }
+  .brand img { height: 30px; width: auto; display: block; }
+  .hero-logo { height: 64px; width: auto; display: block; margin-bottom: 28px; }
+  footer .brand img { height: 26px; }
   nav { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.86rem; }
   nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 999px; }
   nav a:hover { color: var(--violet); background: var(--soft); }
@@ -121,12 +124,13 @@
 
 <header>
   <div class="bar">
-    <a class="brand" href="#top">CENTURION</a>
+    <a class="brand" href="#top"><img src="brand/centurion-logo.svg" alt="CENTURION" /></a>
     <nav aria-label="Sections de la notice">
       <a href="#install">Installation</a>
       <a href="#ecrans">Écrans</a>
       <a href="#interface">Interface</a>
       <a href="#workflows">Workflows</a>
+      <a href="#equipe">Équipe</a>
       <a href="#mcp">MCP</a>
       <a href="#securite">Sécurité</a>
       <a href="#commandes">Commandes</a>
@@ -137,7 +141,8 @@
 <main id="top">
 
   <div class="hero">
-    <p class="eyebrow">Notice d'utilisation</p>
+    <img class="hero-logo" src="brand/centurion-logo.svg" alt="CENTURION" />
+    <p class="eyebrow">Notice d'utilisation · version 1.1</p>
     <h1>Notice d'utilisation — suivi local d'un plan annuel de contrôles <strong>cyber &amp; IT</strong>.</h1>
     <p class="lead">
       CENTURION est une application <strong>locale</strong>, mono-utilisateur par défaut (connexion LDAP ou Google activable pour une équipe) : occurrences récurrentes,
@@ -165,6 +170,9 @@ docker compose up -d</code></pre>
     <p>Ouvrez <code>http://127.0.0.1:4317</code>. Le port n'est publié que sur <code>127.0.0.1</code> de l'hôte et un seul
     processus possède les données (verrou d'instance). Les données vivent dans le volume Docker <code>centurion-data</code>
     monté sur <code>/data</code> (<code>CENTURION_DATA_DIR=/data/app</code> dans l'image).</p>
+    <p>Le <code>compose.yaml</code> d'une release fixe l'image par son empreinte (<code>ghcr.io/msafla/centurion:x.y.z@sha256:…</code>,
+    amd64 et arm64). L'image est signée : les notes de chaque release donnent la commande <code>cosign verify</code> (cosign 3 ou plus récent).
+    Pour servir une équipe en HTTPS avec connexion, voir <a href="#equipe">Travailler en équipe</a>.</p>
     <h3>Démo reproductible (développement, Linux + Node 24 LTS)</h3>
     <pre><code>npm run dev:demo                 # données fictives, horloge fixe 2028-04-15
 npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo uniquement)</code></pre>
@@ -196,7 +204,7 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
     </figure>
 
     <h3>Fiche contrôle</h3>
-    <p>Définition (référentiels, clauses, responsables), calendrier et aperçu de changement de planning, réalisations avec justificatifs, historique d'audit.</p>
+    <p>Définition (référentiels, clauses, responsables), calendrier et aperçu de changement de planning, réalisations avec justificatifs, historique d'audit. En haut à droite : <strong>Modifier la définition</strong> et <strong>Dupliquer</strong> ; sous les clauses, un formulaire crée une nouvelle clause.</p>
     <figure>
       <img src="screenshots/fiche-controle.png" alt="Fiche d'un contrôle" />
       <figcaption><span class="tag">Fiche contrôle</span><span>Onglets Définition / Calendrier / Réalisations / Historique.</span></figcaption>
@@ -207,8 +215,8 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
       <div class="card"><h3>Référentiels</h3><p>Agrégation par famille (ISO 27001, ISAE 3402 Type 2, combinés) : un suivi, pas une couverture certifiée.</p></div>
       <div class="card"><h3>Archivés</h3><p>Contrôles archivés de tous les plans, avec leur exercice d'origine.</p></div>
       <div class="card"><h3>Reporting</h3><p>Rapport filtrable, exports CSV (occurrences filtrées) et PDF (rapport paginé, borné à 1 000 lignes).</p></div>
-      <div class="card"><h3>Import</h3><p>CSV/XLSX revu : upload, mapping explicite, aperçu paginé, application atomique.</p></div>
-      <div class="card"><h3>Paramètres</h3><p>Plan, année suivante, sauvegardes/restauration, permissions MCP et approbations.</p></div>
+      <div class="card"><h3>Import</h3><p>CSV/XLSX revu : upload, mapping pré-rempli d'après les en-têtes, aperçu paginé, application atomique.</p></div>
+      <div class="card"><h3>Paramètres</h3><p>Plan, année suivante, sauvegardes/restauration avec confirmation, jetons d'API, permissions MCP et approbations.</p></div>
     </div>
     <figure>
       <img src="screenshots/referentiels.png" alt="Page Référentiels" />
@@ -278,14 +286,52 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
       <li><strong>Créer un contrôle</strong> — Plan annuel → Nouveau contrôle : code, titre, description, référentiels, fréquence (mensuel, trimestriel, semestriel, annuel, dates explicites) et date d'ancrage. Les occurrences de l'année sont générées automatiquement.</li>
       <li><strong>Renseigner une réalisation</strong> — cliquez sur le badge de conformité d'une occurrence : FAIT oui/non, conformité (conforme, partiellement conforme, non conforme, non applicable), date de réalisation (les dates futures sont refusées), commentaire, référence de preuve. Les corrections gardent leur identifiant et sont auditées (avant/après).</li>
       <li><strong>Joindre des justificatifs</strong> — fiche contrôle → Réalisations : déposez un fichier <strong>PDF, PNG, JPEG ou TXT ≤ 5 MiB</strong>. Stocké sous le répertoire de données (hash SHA-256), téléchargeable, supprimable. Non scanné par antivirus.</li>
-      <li><strong>Lier des clauses</strong> — fiche contrôle → Définition → Clauses : cochez les clauses et enregistrez ; la synthèse et les tendances agrègent alors la couverture par clause (<code>POST /api/clauses</code> pour les créer).</li>
+      <li><strong>Modifier ou dupliquer un contrôle</strong> — fiche contrôle → <strong>Modifier la définition</strong> (titre, description, référence, domaine, responsable, méthode, preuve attendue, référentiels) ou <strong>Dupliquer</strong> sous un nouveau code. Le planning se change dans l'onglet Calendrier, avec aperçu. Tout est inscrit à l'historique.</li>
+      <li><strong>Lier des clauses</strong> — fiche contrôle → Définition → Clauses : créez une clause avec <strong>Ajouter la clause</strong>, cochez les clauses, puis <strong>Enregistrer les clauses</strong> ; la synthèse et les tendances agrègent alors la couverture par clause.</li>
       <li><strong>Archiver un contrôle</strong> — fiche contrôle → Calendrier : date d'effet puis Archiver. Les occurrences ouvertes à cette date passent « supplantées », les réalisées sont conservées.</li>
-      <li><strong>Sauvegarder / restaurer</strong> — Paramètres → Sauvegardes : copie SQLite à chaud, rétention 20 automatiques + manuelles, restauration journalisée avec aperçu de 15 minutes.</li>
+      <li><strong>Sauvegarder / restaurer</strong> — Paramètres → Sauvegardes : copie SQLite à chaud, rétention 20 automatiques + manuelles, restauration journalisée avec aperçu de 15 minutes, après confirmation (une sauvegarde « pre_restore » est créée juste avant).</li>
     </ol>
   </section>
 
+  <section id="equipe">
+    <h2><span class="num">4</span>Travailler en équipe : connexion, rôles, jetons</h2>
+    <p class="lead">Par défaut, CENTURION s'utilise seul, sans connexion. Pour une équipe, l'administrateur active l'annuaire
+    <strong>LDAP</strong> (OpenLDAP, Active Directory), la connexion <strong>Google</strong> (ou un autre fournisseur OpenID Connect),
+    ou les deux, et publie CENTURION en HTTPS. Tutoriel pas à pas : <code>docs/AUTH.md</code>.</p>
+    <figure>
+      <img src="auth/connexion.png" alt="Page de connexion avec annuaire LDAP et bouton Google" />
+      <figcaption><span class="tag">Connexion</span><span>Identifiant et mot de passe de l'annuaire, ou compte Google.</span></figcaption>
+    </figure>
+    <p>Une fois connecté, vos initiales apparaissent en haut à droite ; le survol indique votre nom et votre rôle. L'icône à côté vous déconnecte.</p>
+    <figure>
+      <img src="auth/session-administrateur.png" alt="Synthèse d'un administrateur connecté, initiales en haut à droite" />
+      <figcaption><span class="tag">Session</span><span>Administrateur connecté par Google.</span></figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>Rôle</th><th>Ce qu'il peut faire</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Lecteur</strong></td><td>tout consulter, exporter, télécharger les justificatifs</td></tr>
+        <tr><td><strong>Éditeur</strong></td><td>en plus : créer et modifier contrôles, réalisations, clauses, plans, imports ; approuver les propositions MCP</td></tr>
+        <tr><td><strong>Administrateur</strong></td><td>en plus : sauvegardes et restaurations, permissions MCP, gestion des comptes</td></tr>
+      </tbody>
+    </table>
+    <p>Le rôle vient de l'annuaire (groupes) ou de la liste d'adresses Google ; il est recalculé à chaque connexion. Un lecteur voit un bandeau « lecture seule » ; ses tentatives de modification sont refusées par le serveur.</p>
+    <figure>
+      <img src="auth/lecture-seule.png" alt="Plan annuel vu par un lecteur, avec le bandeau lecture seule" />
+      <figcaption><span class="tag">Lecteur</span><span>Bandeau « lecture seule ».</span></figcaption>
+    </figure>
+    <p><strong>Jetons d'API.</strong> Paramètres → Jetons d'API : nom, portée (lecture, écriture, administration) et durée, puis copiez le jeton :
+    il n'est affiché qu'une fois. Un script l'envoie dans l'en-tête <code>Authorization: Bearer &lt;jeton&gt;</code> sur <code>/api/v1</code>.
+    Un jeton n'agit jamais au-delà de votre rôle ; <strong>Révoquer</strong> l'arrête immédiatement. Les administrateurs voient aussi les utilisateurs et peuvent désactiver un compte.</p>
+    <figure>
+      <img src="auth/jetons-api.png" alt="Création d'un jeton d'API et liste des utilisateurs" />
+      <figcaption><span class="tag">Jetons</span><span>Le jeton n'est affiché qu'une fois.</span></figcaption>
+    </figure>
+    <p>Chaque modification est signée dans l'historique du contrôle : <code>Camille Bernard &lt;camille.bernard@example.org&gt;</code>, suivi de <code>[jeton]</code> quand l'action vient d'un script.</p>
+  </section>
+
   <section id="mcp">
-    <h2><span class="num">4</span>Connecter un assistant IA (MCP)</h2>
+    <h2><span class="num">5</span>Connecter un assistant IA (MCP)</h2>
     <p class="lead">Serveur <strong>MCP en stdio</strong>, agnostique de l'hôte (OpenCode, Codex, VS Code, Claude Desktop…).</p>
     <ol class="steps">
       <li>Démarrez le backend : <code>docker compose up -d</code></li>
@@ -312,10 +358,10 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
   </section>
 
   <section id="securite">
-    <h2><span class="num">5</span>Sécurité et limites</h2>
+    <h2><span class="num">6</span>Sécurité et limites</h2>
     <ul class="tight">
-      <li>Mono-utilisateur, sans compte ni SSO : l'app protège les requêtes du navigateur (Origin, en-tête <code>X-Centurion-Request</code>, contrôle d'hôte), pas les autres processus du même poste.</li>
-      <li>Écoute sur <code>127.0.0.1</code> uniquement ; verrou d'instance exclusif sur les données.</li>
+      <li>Par défaut, mono-utilisateur sans connexion : l'app protège les requêtes du navigateur (Origin, en-tête <code>X-Centurion-Request</code>, contrôle d'hôte), pas les autres processus du même poste. Écoute sur <code>127.0.0.1</code> ; verrou d'instance exclusif sur les données.</li>
+      <li>En équipe : HTTPS et connexion obligatoires (le serveur refuse de démarrer sinon), rôles appliqués côté serveur, sessions et jetons stockés hachés.</li>
       <li>Pas de notion automatique de retard/SLA, pas de chiffrement applicatif, pas d'inviolabilité de l'audit.</li>
       <li>Justificatifs bornés et typés, non scannés par antivirus.</li>
       <li>MCP en stdio uniquement — aucun transport réseau.</li>
@@ -323,12 +369,13 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
   </section>
 
   <section id="commandes">
-    <h2><span class="num">6</span>Commandes utiles</h2>
+    <h2><span class="num">7</span>Commandes utiles</h2>
     <pre><code>npm run check        # typecheck + lint + tests (unitaires, intégration, sécurité, MCP)
 npm run test:e2e     # tests Playwright contre un build de production
 npm run diagnose     # état rapide des artefacts de build
 npm run audit:deps   # npm audit (réseau requis)
-npm run capture      # régénère docs/screenshots/*.png (serveur de démo requis)</code></pre>
+npm run capture      # régénère docs/screenshots/*.png (serveur de démo requis)
+npm run capture:auth # régénère docs/auth/*.png (mode d'emploi en tête du script)</code></pre>
     <p>Version Markdown de cette notice : <code>docs/NOTICE.md</code>.</p>
   </section>
 
@@ -336,7 +383,7 @@ npm run capture      # régénère docs/screenshots/*.png (serveur de démo requ
 
 <footer>
   <div class="inner">
-    <span class="brand">CENTURION</span>
+    <span class="brand"><img src="brand/centurion-logo-dark.svg" alt="CENTURION" /></span>
     <span>Notice d'utilisation — captures réelles sur le jeu de démo (plan 2028, horloge fixe).</span>
     <span>Code MIT · Police Poppins (SIL OFL 1.1)</span>
   </div>

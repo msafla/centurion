@@ -186,7 +186,7 @@ function Workspace() {
                 <span className="sr-only">Plan</span>
                 <select
                   aria-label="Choix du plan"
-                  className="max-w-36 2xl:max-w-44 rounded-full border border-[var(--color-border-brand)] bg-white/80 px-3 py-1.5 text-sm text-[var(--color-ink)]"
+                  className="max-w-36 min-[1400px]:max-w-44 rounded-full border border-[var(--color-border-brand)] bg-white/80 px-3 py-1.5 text-sm text-[var(--color-ink)]"
                   value={plan?.id ?? ''}
                   onChange={(event) => setSelectedId(event.target.value)}
                 >

@@ -1,4 +1,11 @@
-# CENTURION — Notice d'utilisation
+<p align="center">
+  <picture>
+    <source srcset="brand/centurion-logo-dark.svg" media="(prefers-color-scheme: dark)">
+    <img src="brand/centurion-logo.svg" alt="CENTURION" width="300">
+  </picture>
+</p>
+
+# Notice d'utilisation
 
 > Version page web autonome : **[docs/notice.html](notice.html)** (mêmes contenus,
 > captures intégrées, ouvrable directement dans un navigateur).
@@ -7,14 +14,16 @@ CENTURION est une application **locale**, mono-utilisateur par défaut, de suivi
 annuel de contrôles cyber et IT. Elle enregistre les occurrences de l'année,
 les réalisations auditées, les justificatifs, les tendances d'un exercice à
 l'autre, et propose des exports, des sauvegardes — ainsi qu'un serveur MCP pour
-interroger les données depuis un assistant IA.
+interroger les données depuis un assistant IA. Pour une équipe, la connexion
+par annuaire LDAP ou par Google s'active par configuration, avec trois rôles
+(voir [section 4](#4-travailler-en-équipe--connexion-rôles-jetons)).
 
 > CENTURION est un outil de suivi et de traçabilité. Ses exemples ISO 27001 /
 > ISAE 3402 / PCI DSS servent à illustrer le suivi ; ils ne constituent **ni
 > une évaluation de conformité, ni une opinion d'assurance**.
 
-Toutes les captures ci-dessous sont des écrans réels de l'application, prises sur
-le jeu de données de démonstration (`npm run dev:demo`).
+Toutes les captures ci-dessous sont des écrans réels de la version 1.1, prises
+sur le jeu de données de démonstration (`npm run dev:demo`).
 
 ---
 
@@ -32,6 +41,15 @@ docker compose up -d
 Ouvrez <http://127.0.0.1:4317> dans votre navigateur. Le port n'est publié que
 sur `127.0.0.1` de l'hôte ; un seul processus peut accéder aux données (verrou
 d'instance).
+
+Le `compose.yaml` d'une release fixe l'image par son empreinte
+(`ghcr.io/msafla/centurion:x.y.z@sha256:…`, amd64 et arm64). L'image est signée :
+les notes de chaque release donnent la commande `cosign verify` (cosign 3 ou
+plus récent).
+
+Pour servir une équipe en HTTPS avec connexion : voir
+[section 4](#4-travailler-en-équipe--connexion-rôles-jetons) et
+[AUTH.md](AUTH.md).
 
 Les données vivent dans le volume Docker `centurion-data` monté sur `/data`
 (`CENTURION_DATA_DIR=/data/app` dans l'image ; le verrou d'instance
@@ -91,7 +109,9 @@ conformité) avec les mêmes filtres, tableau + graphique, et export CSV.
 
 Définition du contrôle (référentiels, clauses, responsables…), calendrier et
 aperçu de changement de planning, réalisations avec justificatifs, et historique
-d'audit (qui a modifié quoi, quand).
+d'audit (qui a modifié quoi, quand). En haut à droite : **Modifier la
+définition** et **Dupliquer** (copie sous un nouveau code, même planning). Sous
+les clauses, un formulaire crée une nouvelle clause sans quitter la fiche.
 
 ![Fiche contrôle](screenshots/fiche-controle.png)
 
@@ -117,16 +137,17 @@ Rapport filtrable avec exports **CSV** (toutes les occurrences filtrées) et
 
 ### Import
 
-Import **CSV/XLSX** revu : upload, mapping explicite des colonnes, aperçu paginé
-(create / update / unchanged / invalid), puis application **atomique**.
+Import **CSV/XLSX** revu : upload, mapping des colonnes (pré-rempli quand
+l'en-tête porte le nom attendu, par exemple `code` ou `frequency_kind`), aperçu
+paginé (create / update / unchanged / invalid), puis application **atomique**.
 
 ![Import](screenshots/import.png)
 
 ### Paramètres
 
 Nom et périmètre du plan, création de l'année suivante, **sauvegardes** (créer,
-restaurer avec aperçu), **permissions MCP** et approbations des écritures
-proposées par un assistant IA.
+restaurer avec aperçu et confirmation), **jetons d'API** (mode équipe),
+**permissions MCP** et approbations des écritures proposées par un assistant IA.
 
 ![Paramètres](screenshots/parametres.png)
 
@@ -205,11 +226,20 @@ Dans la fiche contrôle, onglet **Réalisations** : déposez un fichier
 sous le répertoire de données (hash SHA-256), téléchargeable, supprimable.
 Les justificatifs sont bornés et typés, mais **non scannés par antivirus**.
 
+### Modifier ou dupliquer un contrôle
+
+Fiche contrôle → **Modifier la définition** : titre, description, référence,
+domaine, responsable, méthode, preuve attendue, référentiels. Le code et le
+planning ont leurs propres actions : **Dupliquer** crée une copie sous un
+nouveau code ; l'onglet **Calendrier** change le planning avec aperçu.
+Chaque modification est inscrite dans l'historique.
+
 ### Lier des clauses
 
-Fiche contrôle → onglet **Définition** → section **Clauses** : cochez les clauses
-à associer (créables via l'API `POST /api/clauses`) et enregistrez. La synthèse
-et les tendances agrègent alors la couverture par clause.
+Fiche contrôle → onglet **Définition** → section **Clauses** : créez une clause
+(code, intitulé, référentiel facultatif) avec **Ajouter la clause**, cochez les
+clauses à associer, puis **Enregistrer les clauses**. La synthèse et les
+tendances agrègent alors la couverture par clause.
 
 ### Archiver un contrôle
 
@@ -222,11 +252,55 @@ réversible visuellement via la page **Archivés**.
 
 Paramètres → **Sauvegardes** : sauvegarde cohérente (copie SQLite à chaud),
 rétention 20 automatiques + manuelles, restauration journalisée avec aperçu
-de 15 minutes et reprise possible après arrêt.
+de 15 minutes et reprise possible après arrêt. La restauration demande une
+confirmation : elle remplace les données actuelles (une sauvegarde
+« pre_restore » est créée juste avant).
 
 ---
 
-## 4. Connecter un assistant IA (MCP)
+## 4. Travailler en équipe : connexion, rôles, jetons
+
+Par défaut, CENTURION s'utilise seul, sans connexion. Pour une équipe,
+l'administrateur active l'annuaire **LDAP** (OpenLDAP, Active Directory), la
+connexion **Google** (ou un autre fournisseur OpenID Connect), ou les deux, et
+publie CENTURION en HTTPS. Le tutoriel pas à pas est dans [AUTH.md](AUTH.md).
+
+![Page de connexion : annuaire LDAP et Google](auth/connexion.png)
+
+Une fois connecté, vos initiales apparaissent en haut à droite ; le survol
+indique votre nom et votre rôle. L'icône à côté vous déconnecte.
+
+![Synthèse d'un administrateur connecté](auth/session-administrateur.png)
+
+| Rôle | Ce qu'il peut faire |
+| --- | --- |
+| **Lecteur** | tout consulter, exporter, télécharger les justificatifs |
+| **Éditeur** | en plus : créer et modifier contrôles, réalisations, clauses, plans, imports ; approuver les propositions MCP |
+| **Administrateur** | en plus : sauvegardes et restaurations, permissions MCP, gestion des comptes |
+
+Le rôle vient de l'annuaire (groupes) ou de la liste d'adresses Google, et il
+est recalculé à chaque connexion. Un lecteur voit un bandeau « lecture seule » ;
+ses tentatives de modification sont refusées par le serveur.
+
+![Plan annuel vu par un lecteur](auth/lecture-seule.png)
+
+**Jetons d'API.** Paramètres → **Jetons d'API** : donnez un nom, une portée
+(lecture, écriture, administration) et une durée, puis copiez le jeton : il
+n'est affiché qu'une fois. Un script l'envoie dans l'en-tête
+`Authorization: Bearer <jeton>` sur `/api/v1` (voir [API.md](API.md)). Un jeton
+n'agit jamais au-delà de votre rôle ; **Révoquer** l'arrête immédiatement. Les
+administrateurs voient aussi la liste des utilisateurs et peuvent désactiver un
+compte.
+
+![Jetons d'API et utilisateurs](auth/jetons-api.png)
+
+Chaque modification est signée dans l'historique du contrôle :
+`Camille Bernard <camille.bernard@example.org>`, suivi de `[jeton]` quand
+l'action vient d'un script.
+
+---
+
+## 5. Connecter un assistant IA (MCP)
 
 CENTURION expose un serveur **MCP en stdio**, agnostique de l'hôte (OpenCode,
 Codex, VS Code, Claude Desktop…) :
@@ -265,20 +339,22 @@ transmises par cet hôte à son fournisseur de modèle.
 
 ---
 
-## 5. Sécurité et limites
+## 6. Sécurité et limites
 
 - Par défaut, mono-utilisateur sans connexion ; l'app protège les requêtes du
-  navigateur (Origin, en-tête `X-Centurion-Request`, hôte) mais pas les autres processus du même poste.
-  Pour une équipe : connexion LDAP ou Google, rôles et jetons d'API, voir
-  [AUTH.md](AUTH.md).
-- Aucune donnée ne quitte la machine, sauf via le serveur MCP stdio (voir ci-dessus).
+  navigateur (Origin, en-tête `X-Centurion-Request`, hôte) mais pas les autres
+  processus du même poste.
+- En équipe : HTTPS et connexion obligatoires (le serveur refuse de démarrer
+  sinon), rôles appliqués côté serveur, sessions et jetons stockés hachés.
+- Aucune donnée ne quitte le serveur, sauf via le serveur MCP stdio (voir
+  ci-dessus) ou ce que vous exportez.
 - Pas de notion automatique de retard/SLA, pas de chiffrement applicatif, pas
   d'inviolabilité de l'audit.
 - MCP en stdio uniquement (pas de transport réseau).
 
 ---
 
-## 6. Commandes utiles
+## 7. Commandes utiles
 
 ```bash
 npm run check        # typecheck + lint + tests unitaires/intégration/sécurité/MCP
@@ -290,7 +366,11 @@ npm run audit:deps   # npm audit (réseau requis)
 Régénérer les captures de cette notice :
 
 ```bash
-npm run build && npm run seed:demo
-CENTURION_DATA_DIR="$PWD/data/demo" npm run start &
-node scripts/capture-screenshots.mjs   # écrit docs/screenshots/*.png
+npm run build && npm run demo:reset -- --confirm
+CENTURION_DEMO=1 CENTURION_DATA_DIR="$PWD/data/demo" npm run start &
+npm run capture                        # écrit docs/screenshots/*.png
 ```
+
+Les captures du mode équipe (`docs/auth/*.png`) viennent de
+`npm run capture:auth` : le mode d'emploi est en tête de
+`scripts/capture-auth-screenshots.mjs`.

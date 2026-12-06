@@ -6,7 +6,7 @@ test-results
 playwright-report
 coverage
 docs
-presentation
+post
 .cerberus
 CLAUDE-SECURITY-*
 *.log

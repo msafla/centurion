@@ -126,7 +126,7 @@ test('annual plan header stays usable and does not overflow', async ({ page }) =
   );
   expect(tableScroll).not.toBeNull();
   expect((tableScroll?.scrollWidth ?? 0) > (tableScroll?.clientWidth ?? 0)).toBe(true);
-  await page.screenshot({ path: 'docs/presentation/assets/annual-plan-390.png' });
+  await page.screenshot({ path: 'test-results/annual-plan-390.png' });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/plan');
@@ -135,5 +135,5 @@ test('annual plan header stays usable and does not overflow', async ({ page }) =
     'document.documentElement.scrollWidth - window.innerWidth',
   );
   expect(desktopOverflow).toBeLessThanOrEqual(0);
-  await page.screenshot({ path: 'docs/presentation/assets/annual-plan-1440.png' });
+  await page.screenshot({ path: 'test-results/annual-plan-1440.png' });
 });

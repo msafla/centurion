@@ -46,5 +46,8 @@ npm-debug.log*
 # Temporary captures
 /tmp-captures/
 
+# LinkedIn / announcement material, prepared locally, never published
+/post/
+
 # Local tooling
 .cache/

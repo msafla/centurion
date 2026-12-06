@@ -5,7 +5,9 @@ const outDir = process.env.CAPTURE_DIR ?? 'docs/screenshots';
 mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+// SCALE=2 produces sharper images (for slides or social posts).
+const deviceScaleFactor = Number(process.env.SCALE ?? 1);
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor });
 const base = 'http://127.0.0.1:4317';
 
 async function shot(name, path, waitFor) {
@@ -30,9 +32,9 @@ await shot('reporting', '/reporting', /Reporting/);
 await shot('import', '/import', /Import/);
 await shot('parametres', '/settings', /Paramètres/);
 
-const plans = await (await page.request.get(`${base}/api/plans`)).json();
+const plans = await (await page.request.get(`${base}/api/v1/plans`)).json();
 const planId = plans.items[0].id;
-const controls = await (await page.request.get(`${base}/api/plans/${planId}/controls`)).json();
+const controls = await (await page.request.get(`${base}/api/v1/plans/${planId}/controls`)).json();
 const controlId = controls.items[0].id;
 await shot('fiche-controle', `/control/${controlId}`, /—/);
 

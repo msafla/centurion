@@ -37,6 +37,8 @@ Image : \`${image}:${version}@${digest}\` (linux/amd64, linux/arm64).
 
 ### Vérifier l'image
 
+Avec cosign 3 ou plus récent (cosign 2 ne lit pas le format de signature).
+
 \`\`\`sh
 cosign verify ${image}@${digest} \\
   --certificate-identity ${identity} \\

@@ -6,6 +6,23 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Notice d'utilisation (`docs/NOTICE.md`, `docs/notice.html`) : logo, captures
+  de la 1.1, nouvelle section « Travailler en équipe » (connexion, rôles,
+  jetons d'API), actions Modifier / Dupliquer / Ajouter la clause.
+- Captures régénérées ; `scripts/capture-auth-screenshots.mjs`
+  (`npm run capture:auth`) capture le mode équipe avec un fournisseur OpenID
+  simulé ; `SCALE=2` produit des captures haute définition.
+- Le sélecteur de plan s'élargit dès 1400 px (libellé tronqué à 1440 px).
+- La documentation précise que la vérification de signature demande cosign 3.
+- Dependabot ne propose plus de version majeure de Node (ligne LTS 24).
+
+### Retiré
+
+- Supports de présentation, maquettes, explorations de logo et notes de
+  processus devenus obsolètes.
+
 ## [1.1.0] - 2026-12-06
 
 ### Ajouté

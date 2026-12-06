@@ -74,7 +74,7 @@ Ouvrez <http://127.0.0.1:4317>. L'application n'écoute que sur votre machine.
 Le `compose.yaml` d'une release épingle l'image par son empreinte
 (`ghcr.io/msafla/centurion:x.y.z@sha256:…`). L'image est signée avec cosign et
 accompagnée d'un SBOM et d'une provenance SLSA ; les notes de release donnent
-la commande de vérification. Construire depuis les sources reste possible :
+la commande de vérification (cosign 3 ou plus récent). Construire depuis les sources reste possible :
 `git clone` puis
 `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 

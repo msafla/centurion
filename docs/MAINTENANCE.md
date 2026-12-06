@@ -48,7 +48,6 @@ Hôte IA ──stdio──▶ adaptateur MCP (src/mcp)
 | `src/mcp/code-mode/` | Code Mode : `search_api`, `execute`, sandbox QuickJS en worker |
 | `scripts/` | Développement, démo, captures, diagnostic, healthcheck Docker |
 | `tests/` | `unit`, `integration`, `security`, `mcp` (Vitest) et `e2e` (Playwright) |
-| `docs/process/` | Historique de conception : specs, plans, revues, journal d'exécution |
 
 ### Données d'une instance
 
@@ -150,9 +149,8 @@ npm run format       # formatage Biome
   SQLite temporaire.
 - `tests/security` : gardes navigateur, en-têtes, refus cross-site.
 - `tests/mcp` : politique, stdio (modes `tools` et `code`), sandbox, propositions.
-- `tests/e2e` : 9 scénarios navigateur. Ils réécrivent
-  `docs/presentation/assets/*.png` : restaurer ces fichiers avant de committer
-  (`git checkout -- docs/presentation/assets`).
+- `tests/e2e` : scénarios navigateur, dont `full-tour` qui exerce chaque
+  fonction de l'interface ; leurs captures vont dans `test-results/` (ignoré).
 
 Règle du projet : tout changement de comportement est accompagné d'un test.
 
@@ -227,7 +225,8 @@ Toutes les actions sont épinglées par SHA de commit.
 Au premier push, le paquet GHCR est **privé** : dans GitHub, *Packages →
 centurion → Package settings → Change visibility → Public*, une seule fois.
 
-Vérifier une image publiée :
+Vérifier une image publiée (cosign **3 ou plus récent** : la signature est
+au format *bundle* Sigstore, que cosign 2 ne lit pas) :
 
 ```bash
 cosign verify ghcr.io/msafla/centurion@sha256:<digest> \
@@ -298,4 +297,3 @@ Ne jamais déplacer un tag déjà publié : corriger par une version suivante.
 | `503 maintenance_in_progress` | Restauration en cours | Réessayer quelques secondes plus tard |
 | Adaptateur MCP : `backend_unavailable` | Backend arrêté ou `runtime/` illisible | Démarrer le backend, vérifier `CENTURION_DATA_DIR` |
 | Code Mode : `execution_failed` / `timeout` | Script trop long, boucle, trop d'appels | Réduire le travail par exécution |
-| Captures modifiées après `test:e2e` | Les scénarios réécrivent les images de présentation | `git checkout -- docs/presentation/assets` |

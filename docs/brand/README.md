@@ -16,13 +16,6 @@ ouvert ; aucune police externe n'est embarquée dans les SVG.
 | `centurion-logo.svg` | Symbole + logotype, pour fond clair |
 | `centurion-logo-dark.svg` | Symbole + logotype, pour fond sombre (accent vert sur la ligne de base) |
 | `favicon.svg` | Version petite taille : 5 barres de 2 px sur la grille 16×16 (espaces 1 px, base pleine 2 px), lisible à 16 px ; variante `prefers-color-scheme: dark` intégrée (barres blanches, base verte) |
-| `explorations/piste-a-cimier.svg` | Piste A — cimier à 12 barres (retenue) |
-| `explorations/piste-a-cimier-dark.svg` | Piste A sur fond sombre (barres blanches, base verte) |
-| `explorations/piste-b-anneau.svg` | Piste B — anneau de 12 segments avec coche (non retenue) |
-| `explorations/piste-b-anneau-dark.svg` | Piste B sur fond sombre (anneau blanc, coche verte) |
-| `explorations/piste-c-ligne.svg` | Piste C — ligne du plan annuel avec coche (non retenue) |
-| `explorations/piste-c-ligne-dark.svg` | Piste C sur fond sombre (ligne blanche, coche verte) |
-| `preview.html` | Planche autonome : explorations et déclinaisons, fonds clair/sombre, 16/32/64/128 px |
 
 ## Couleurs
 
