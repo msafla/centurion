@@ -55,7 +55,7 @@
     "@modelcontextprotocol/client": "2.3.0",
     "@modelcontextprotocol/server": "2.3.0",
     "@modelcontextprotocol/server-legacy": "2.4.0",
-    "@takumi-rs/helpers": "2.14.0",
+    "@takumi-rs/helpers": "2.22.1",
     "better-sqlite3": "13.0.3",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
