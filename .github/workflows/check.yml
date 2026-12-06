@@ -4,12 +4,17 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -20,8 +25,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -33,9 +40,25 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build image
         run: docker build -t centurion:ci .
+      - name: Trivy scan (blocking on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: centurion:ci
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Refuses a public URL without authentication
+        run: |
+          if docker run --rm -e CENTURION_PUBLIC_URL=https://grc.example.com centurion:ci; then
+            echo "the image started exposed without authentication" >&2
+            exit 1
+          fi
       - name: Run hardened container
         run: |
           docker run -d --name centurion \
@@ -45,7 +68,7 @@ jobs:
             -v centurion-data:/data centurion:ci
       - name: Wait for /health (max 60s)
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -fsS -H 'Host: 127.0.0.1:4317' http://127.0.0.1:4317/health; then
               exit 0
             fi
@@ -57,7 +80,7 @@ jobs:
         run: test "$(docker inspect -f '{{.Config.User}}' centurion:ci)" = "65532:65532"
       - name: Wait for healthcheck healthy (max 90s)
         run: |
-          for i in $(seq 1 90); do
+          for _ in $(seq 1 90); do
             status="$(docker inspect -f '{{.State.Health.Status}}' centurion)"
             if [ "$status" = "healthy" ]; then
               exit 0

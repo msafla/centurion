@@ -140,7 +140,7 @@
     <p class="eyebrow">Notice d'utilisation</p>
     <h1>Notice d'utilisation — suivi local d'un plan annuel de contrôles <strong>cyber &amp; IT</strong>.</h1>
     <p class="lead">
-      CENTURION est une application <strong>locale et mono-utilisateur</strong> : occurrences récurrentes,
+      CENTURION est une application <strong>locale</strong>, mono-utilisateur par défaut (connexion LDAP ou Google activable pour une équipe) : occurrences récurrentes,
       réalisations auditées, justificatifs, tendances multi-années, exports, sauvegardes — et un serveur
       MCP pour interroger vos données depuis un assistant IA. Aucune donnée ne quitte la machine,
       sauf via le serveur MCP.
@@ -160,7 +160,8 @@
     <h2><span class="num">1</span>Installation et lancement</h2>
     <p class="lead"><strong>Plateforme supportée : Linux, via Docker</strong> (image distroless, non-root, système de fichiers
     en lecture seule). Windows et macOS ne sont pas supportés nativement. Aucun accès réseau requis au runtime.</p>
-    <pre><code>docker compose up -d --build</code></pre>
+    <pre><code>curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+docker compose up -d</code></pre>
     <p>Ouvrez <code>http://127.0.0.1:4317</code>. Le port n'est publié que sur <code>127.0.0.1</code> de l'hôte et un seul
     processus possède les données (verrou d'instance). Les données vivent dans le volume Docker <code>centurion-data</code>
     monté sur <code>/data</code> (<code>CENTURION_DATA_DIR=/data/app</code> dans l'image).</p>
@@ -287,7 +288,7 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
     <h2><span class="num">4</span>Connecter un assistant IA (MCP)</h2>
     <p class="lead">Serveur <strong>MCP en stdio</strong>, agnostique de l'hôte (OpenCode, Codex, VS Code, Claude Desktop…).</p>
     <ol class="steps">
-      <li>Démarrez le backend : <code>docker compose up -d --build</code></li>
+      <li>Démarrez le backend : <code>docker compose up -d</code></li>
       <li>Configurez l'hôte MCP (ex. <code>.mcp.json</code>) :</li>
     </ol>
     <pre><code>{

@@ -1,9 +1,18 @@
+# CENTURION — installation from the signed image published on GHCR.
+#
+#   curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+#   docker compose up -d        # then open http://127.0.0.1:4317
+#
+# The release asset pins the exact version and digest. This copy follows
+# CENTURION_VERSION (default: latest). To build from source instead:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
 services:
   centurion:
-    build: .
-    image: centurion:local
+    image: ghcr.io/msafla/centurion:${CENTURION_VERSION:-latest}
     container_name: centurion
     ports:
+      # Loopback only. To serve other machines, enable authentication and put
+      # an HTTPS reverse proxy in front: see deploy/compose.public.yaml.
       - "127.0.0.1:4317:4317"
     volumes:
       - centurion-data:/data

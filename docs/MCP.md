@@ -6,7 +6,7 @@ opérations bornées au processus propriétaire par un appel REST local authenti
 
 ## Lancement
 
-1. Démarrer le backend propriétaire : `docker compose up -d --build` (conteneur
+1. Démarrer le backend propriétaire : `docker compose up -d` (conteneur
    `centurion`, écoute sur `http://127.0.0.1:4317` publié sur l'hôte). Il écrit
    `runtime/mcp-token` (privé) et `runtime/backend.json` (`origin`, `epoch`,
    `policy`) dans le volume `/data`.
@@ -151,7 +151,7 @@ conteneur `centurion` avec `docker exec -i centurion /nodejs/bin/node dist/mcp/s
 
 ### Depuis Docker (recommandé)
 
-Prérequis : `docker compose up -d --build` (le backend tourne dans le
+Prérequis : `docker compose up -d` (le backend tourne dans le
 conteneur `centurion`, les fichiers runtime sont lus dans le volume `/data`).
 
 #### Claude Code (CLI)

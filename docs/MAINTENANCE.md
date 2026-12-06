@@ -77,8 +77,34 @@ Ne jamais versionner ces fichiers (le `.gitignore` les exclut).
 | `CENTURION_DEMO=1` | Mode démo (utilisé par `npm run dev:demo`) |
 | `CENTURION_DEV=1` / `NODE_ENV=development` | Mode développement (origine Vite `:5173` autorisée) |
 | `CENTURION_MCP_MODE` | Adaptateur MCP : `tools` (défaut) ou `code` |
+| `CENTURION_PUBLIC_URL` | Origine publique (défaut `http://127.0.0.1:4317`) ; hors bouclage : `https://` et authentification obligatoires |
+| `CENTURION_TRUST_PROXY=1` | Faire confiance à `X-Forwarded-*` (derrière un reverse proxy) |
+| `CENTURION_AUTH_PROVIDERS` | `ldap`, `oidc`, `ldap,oidc` ; vide = mode local sans connexion |
+| `CENTURION_LDAP_*`, `CENTURION_OIDC_*`, `CENTURION_SESSION_*` | Voir [AUTH.md](AUTH.md#7-référence-des-variables) |
 
-Le port (`4317`) et l'origine canonique (`http://127.0.0.1:4317`) sont fixes.
+Le port (`4317`) est fixe. L'origine de bouclage `http://127.0.0.1:4317` reste
+toujours acceptée (healthcheck, adaptateur MCP).
+
+### Authentification
+
+- `src/server/auth/` : configuration (`config.ts`), stockage des utilisateurs,
+  sessions et jetons (`store.ts`, fichier `auth.sqlite` séparé des données
+  métier et des sauvegardes), LDAP (`ldap.ts`), OIDC (`oidc.ts`), hook
+  d'identité, contrôle des rôles et routes `/api/auth/*` (`plugin.ts`).
+- Le rôle exigé par une route vient de `requiredRole()` dans `plugin.ts` :
+  lecture → lecteur, écriture → éditeur, `/api/backups*`, `PUT /api/mcp-policy`
+  et `/api/auth/users*` → administrateur. Une nouvelle route d'administration
+  doit y être ajoutée.
+- L'auteur de chaque événement d'audit vient d'un `AsyncLocalStorage`
+  (`actorContext` dans `context.ts`), posé par le hook d'identité.
+
+### Versionnage de l'API
+
+Les routes sont déclarées une fois sous `/api/...`. `rewriteUrl`
+(`src/server/http/versioning.ts`) fait servir `/api/v1/...` par ces routes ;
+l'ancien préfixe reçoit `Deprecation` et `Link`. Pour une v2 incompatible,
+déclarer les routes modifiées sous `/api/v2/...` et garder v1 tant qu'elle est
+annoncée.
 
 ## 2. Environnement de développement
 
@@ -150,6 +176,11 @@ Règle du projet : tout changement de comportement est accompagné d'un test.
 - Exécution non-root (UID 65532), sans shell ni gestionnaire de paquets ;
   fichiers applicatifs appartenant à root et non inscriptibles ; seul `/data`
   appartient à l'utilisateur de l'application.
+- Images de base épinglées par digest ; Dependabot (`.github/dependabot.yml`)
+  propose les mises à jour des images, des actions et des paquets npm.
+- `compose.yaml` utilise l'image publiée (`ghcr.io/msafla/centurion`) ;
+  `compose.build.yaml` la remplace par un build local. `deploy/compose.public.yaml`
+  sert CENTURION derrière Caddy en HTTPS.
 - `compose.yaml` : système de fichiers en lecture seule, `tmpfs /tmp`,
   `cap_drop: [ALL]`, `no-new-privileges`, `pids_limit: 128`, `mem_limit: 512m`,
   port publié sur `127.0.0.1` seulement.
@@ -180,12 +211,31 @@ Préférer toutefois les sauvegardes de l'application (cohérentes, cataloguées
 | Job | Étapes |
 | --- | --- |
 | `check` | `npm ci`, `npm run check`, `npm run build` |
-| `e2e` | build puis 9 scénarios Playwright Chromium |
-| `docker` | build de l'image, conteneur durci, `/health`, utilisateur non-root, healthcheck, tests MCP stdio (modes `tools` et `code`), scan Trivy (CRITICAL) |
+| `e2e` | build puis les scénarios Playwright Chromium, dont `full-tour` qui exerce chaque fonction de l'interface |
+| `docker` | build de l'image, scan Trivy bloquant (HIGH/CRITICAL corrigeables, secrets), refus d'une URL publique sans authentification, conteneur durci, `/health`, utilisateur non-root, healthcheck, tests MCP stdio (modes `tools` et `code`) |
 
-`.github/workflows/release.yml` se déclenche sur un tag `v*.*.*` : vérifie que
-le tag correspond à `package.json`, relance check, build et audit, puis publie
-la release GitHub avec la section du `CHANGELOG.md`.
+`.github/workflows/release.yml` se déclenche sur un tag `v*.*.*` :
+
+| Job | Étapes |
+| --- | --- |
+| `verify` | tag = version de `package.json`, check, build, audit |
+| `image` | image amd64 scannée par Trivy (bloquant), puis image amd64 + arm64 poussée sur GHCR avec SBOM et provenance SLSA (`mode=max`), signature cosign sans clé, attestation GitHub, vérification de la signature, SBOM CycloneDX |
+| `release` | notes du `CHANGELOG.md`, puis `scripts/release-assets.sh` : `compose.yaml` et `compose.public.yaml` épinglés sur le digest, exemple d'environnement, SBOM, commandes de vérification |
+
+Toutes les actions sont épinglées par SHA de commit.
+
+Au premier push, le paquet GHCR est **privé** : dans GitHub, *Packages →
+centurion → Package settings → Change visibility → Public*, une seule fois.
+
+Vérifier une image publiée :
+
+```bash
+cosign verify ghcr.io/msafla/centurion@sha256:<digest> \
+  --certificate-identity https://github.com/msafla/centurion/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/msafla/centurion@sha256:<digest> --repo msafla/centurion
+docker buildx imagetools inspect ghcr.io/msafla/centurion:X.Y.Z --format '{{ json .SBOM }}'
+```
 
 ## 7. Publier une version
 
@@ -198,7 +248,8 @@ la release GitHub avec la section du `CHANGELOG.md`.
    `npm run audit:deps`, build Docker.
 4. Committer, pousser `main`, puis le tag annoté :
    `git tag -a vx.y.z -m "CENTURION vx.y.z" && git push origin vx.y.z`.
-5. Suivre le workflow `release` ; la release paraît avec les notes du changelog.
+5. Suivre le workflow `release` : l'image paraît sur GHCR, puis la release avec
+   les notes du changelog et le `compose.yaml` épinglé.
 
 Ne jamais déplacer un tag déjà publié : corriger par une version suivante.
 
@@ -217,8 +268,15 @@ Ne jamais déplacer un tag déjà publié : corriger par une version suivante.
 ## 9. Sécurité : points à préserver
 
 - Gardes navigateur dans `src/server/http/guards.ts` : `Host` autorisé, refus
-  `Sec-Fetch-Site: cross-site`, `Origin` canonique et `X-Centurion-Request: 1`
-  pour toute mutation. Ils ne protègent pas contre un autre processus local.
+  `Sec-Fetch-Site: cross-site` (sauf navigation de premier niveau vers une page
+  de l'application), `Origin` canonique et `X-Centurion-Request: 1` pour toute
+  mutation en session. Une requête `Authorization: Bearer` en est dispensée,
+  car un jeton n'est pas un identifiant ambiant. En mode local, ces gardes ne
+  protègent pas contre un autre processus local.
+- Authentification : `ldap://` en clair refusé, mot de passe LDAP vide refusé
+  (bind anonyme), filtres échappés (RFC 4515), OIDC avec PKCE, `state`,
+  `nonce` et `email_verified`. Sessions et jetons ne sont stockés que hachés.
+  Une URL publique hors bouclage exige HTTPS et authentification.
 - Le dispatch MCP interne n'est accessible qu'avec le jeton de `runtime/` et
   un contexte privé `AsyncLocalStorage` que rien ne peut forger depuis HTTP.
 - Les routes d'approbation des propositions MCP et de politique MCP ne sont

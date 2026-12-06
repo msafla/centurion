@@ -15,11 +15,14 @@ sans compte, sans SaaS et sans télémétrie.
 
 ## English summary
 
-CENTURION is a local-first, single-user app for tracking an annual cyber/IT
-control plan: recurring checks, audited completions, evidence, multi-year
-trends and CSV/PDF exports. It runs in a hardened Docker container on your
-machine, and an optional MCP server lets an AI assistant read the plan, with
-every write held for human approval. MIT licensed; documentation in French.
+CENTURION is a local-first app for tracking an annual cyber/IT control plan:
+recurring checks, audited completions, evidence, multi-year trends and CSV/PDF
+exports. It runs single-user in a hardened Docker container on your machine;
+teams can enable LDAP or OpenID Connect (Google) sign-in with viewer, editor
+and admin roles, and scoped API tokens on a versioned `/api/v1`. The signed
+multi-arch image ships with an SBOM and SLSA provenance. An optional MCP server
+lets an AI assistant read the plan, with every write held for human approval.
+MIT licensed; documentation in French.
 
 ## À qui il s'adresse
 
@@ -58,16 +61,25 @@ une évaluation de conformité ni une opinion d'assurance.
 
 ## Démarrer en deux minutes
 
-Prérequis : Linux et Docker.
+Prérequis : Linux (amd64 ou arm64) et Docker.
 
 ```bash
-git clone https://github.com/msafla/centurion.git
-cd centurion
-docker compose up -d --build
+mkdir centurion && cd centurion
+curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+docker compose up -d
 ```
 
-Ouvrez <http://127.0.0.1:4317>. L'application n'écoute que sur votre machine ;
-aucun accès réseau n'est nécessaire une fois l'image construite.
+Ouvrez <http://127.0.0.1:4317>. L'application n'écoute que sur votre machine.
+
+Le `compose.yaml` d'une release épingle l'image par son empreinte
+(`ghcr.io/msafla/centurion:x.y.z@sha256:…`). L'image est signée avec cosign et
+accompagnée d'un SBOM et d'une provenance SLSA ; les notes de release donnent
+la commande de vérification. Construire depuis les sources reste possible :
+`git clone` puis
+`docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
+
+Pour servir une équipe (HTTPS, connexion LDAP ou Google, rôles) : voir
+[docs/AUTH.md](docs/AUTH.md).
 
 Pour brancher un assistant IA (Claude Code, Claude Desktop, Codex…) :
 
@@ -84,7 +96,8 @@ par cet assistant à son fournisseur de modèle.
 | Document | Pour qui | Contenu |
 | --- | --- | --- |
 | [Notice d'utilisation](docs/NOTICE.md) ([version web](docs/notice.html)) | Utilisateurs | Tour des écrans, usages du quotidien |
-| [Notice de l'API](docs/API.md) | Intégrateurs, scripts | Appeler l'API HTTP locale : règles, exemples, référence des routes |
+| [Notice de l'API](docs/API.md) | Intégrateurs, scripts | API versionnée `/api/v1` : règles, jetons, exemples, référence des routes |
+| [Authentification](docs/AUTH.md) | Administrateurs | Exposer en HTTPS, OpenLDAP, Google, rôles, jetons d'API |
 | [Serveur MCP](docs/MCP.md) | Utilisateurs d'assistants IA | Outils, permissions, approbations, Code Mode |
 | [Maintenance](docs/MAINTENANCE.md) | Mainteneurs, contributeurs | Architecture, développement, tests, Docker, CI, publication |
 | [Contribuer](CONTRIBUTING.md) | Contributeurs | Règles et vérifications avant une pull request |
@@ -93,7 +106,9 @@ par cet assistant à son fournisseur de modèle.
 
 ## Limites assumées
 
-- Mono-utilisateur : pas de comptes, pas de SSO, pas de rôles.
+- Mono-utilisateur par défaut. L'authentification (LDAP, OIDC), trois rôles
+  et des jetons d'API s'activent par configuration ; il n'y a pas de droits
+  par plan ni par contrôle.
 - Le journal d'audit trace les modifications mais n'est pas infalsifiable ; il
   n'a pas valeur de preuve pour un auditeur.
 - Pas de suivi automatique des retards ni de chiffrement applicatif.

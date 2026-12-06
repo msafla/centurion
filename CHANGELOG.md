@@ -8,6 +8,43 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- **API versionnée `/api/v1`.** Chaque réponse porte `API-Version: v1`.
+  L'ancien préfixe `/api/...` reste servi comme alias déprécié (`Deprecation`,
+  `Link` vers `/api/v1`). `GET /api/v1` décrit l'instance. L'interface web
+  utilise `/api/v1`.
+- **Authentification activable** (`CENTURION_AUTH_PROVIDERS=ldap,oidc`) ; le
+  mode local sans connexion reste le défaut :
+  - LDAP (OpenLDAP, Active Directory) en *search-then-bind*, LDAPS ou StartTLS,
+    CA personnalisée, rôle déduit des groupes ;
+  - OpenID Connect (Google, Keycloak, Entra ID…) avec PKCE, `state`, `nonce` et
+    `email_verified`, rôle déduit d'une liste d'adresses ou d'un domaine ;
+  - rôles lecteur, éditeur, administrateur, appliqués côté serveur ;
+  - sessions en cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, avec
+    expiration absolue et par inactivité ;
+  - page de connexion, menu utilisateur, bandeau « lecture seule » ;
+  - gestion des comptes par les administrateurs.
+- **Jetons d'API personnels** (`Authorization: Bearer cent_…`) : portée `read`,
+  `write` ou `admin` plafonnée par le rôle, expiration obligatoire, révocation,
+  stockage haché. Créés et révoqués dans Paramètres → Jetons d'API.
+- Journal d'audit : champ `actor` (qui a fait l'action). Schéma 4.
+- `CENTURION_PUBLIC_URL` et `CENTURION_TRUST_PROXY` pour servir CENTURION
+  derrière un reverse proxy HTTPS. Le serveur refuse de démarrer sur une
+  adresse publique sans HTTPS ou sans authentification. HSTS en HTTPS.
+- `deploy/compose.public.yaml` (CENTURION derrière Caddy, certificat
+  automatique) et `deploy/centurion.env.example`.
+- Tutoriel [docs/AUTH.md](docs/AUTH.md) : OpenLDAP, Active Directory, Google,
+  autres fournisseurs OIDC, jetons, dépannage.
+- **Image publiée sur GHCR** (`ghcr.io/msafla/centurion`, amd64 et arm64) par
+  le workflow de release :
+  - publication bloquée si Trivy trouve une vulnérabilité HIGH ou CRITICAL
+    corrigeable ;
+  - SBOM et provenance SLSA ;
+  - signature cosign sans clé et attestation GitHub ;
+  - `compose.yaml` épinglé par digest en pièce jointe de la release.
+  L'installation se résume à télécharger `compose.yaml` puis à lancer
+  `docker compose up -d`.
+- Actions GitHub épinglées par SHA, images de base épinglées par digest,
+  Dependabot pour les actions, Docker et npm. Scan Trivy bloquant aussi en CI.
 - *Code Mode* MCP optionnel (`CENTURION_MCP_MODE=code`) : deux outils,
   `search_api` (déclarations TypeScript des opérations autorisées) et `execute`
   (JavaScript exécuté dans QuickJS/WebAssembly, dans un worker terminé à
@@ -26,6 +63,15 @@ versions : [SemVer](https://semver.org/lang/fr/).
   désormais en bandeau.
 - Import : colonnes pré-associées quand l'en-tête porte le nom attendu ; date
   d'effet par défaut calée sur l'année du plan (elle était figée à 2028-07-01).
+- Un lien vers CENTURION ouvert depuis un autre site (e-mail, retour du
+  fournisseur d'identité) était refusé (`cross_site_forbidden`). Les
+  navigations de premier niveau vers les pages sont désormais admises ; l'API
+  reste fermée aux requêtes intersites.
+
+### Modifié
+
+- `compose.yaml` utilise l'image publiée. Pour construire depuis les sources :
+  `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 
 ### Ajouté (interface)
 

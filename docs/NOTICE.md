@@ -3,7 +3,7 @@
 > Version page web autonome : **[docs/notice.html](notice.html)** (mêmes contenus,
 > captures intégrées, ouvrable directement dans un navigateur).
 
-CENTURION est une application **locale et mono-utilisateur** de suivi d'un plan
+CENTURION est une application **locale**, mono-utilisateur par défaut, de suivi d'un plan
 annuel de contrôles cyber et IT. Elle enregistre les occurrences de l'année,
 les réalisations auditées, les justificatifs, les tendances d'un exercice à
 l'autre, et propose des exports, des sauvegardes — ainsi qu'un serveur MCP pour
@@ -25,7 +25,8 @@ système de fichiers en lecture seule). Windows et macOS ne sont pas supportés
 nativement. Aucun accès réseau n'est requis au runtime.
 
 ```bash
-docker compose up -d --build
+curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+docker compose up -d
 ```
 
 Ouvrez <http://127.0.0.1:4317> dans votre navigateur. Le port n'est publié que
@@ -230,7 +231,7 @@ de 15 minutes et reprise possible après arrêt.
 CENTURION expose un serveur **MCP en stdio**, agnostique de l'hôte (OpenCode,
 Codex, VS Code, Claude Desktop…) :
 
-1. Démarrez le backend : `docker compose up -d --build`
+1. Démarrez le backend : `docker compose up -d`
 2. Dans la configuration MCP de votre hôte (ex. `.mcp.json`) :
 
 ```json
@@ -266,8 +267,10 @@ transmises par cet hôte à son fournisseur de modèle.
 
 ## 5. Sécurité et limites
 
-- Mono-utilisateur, sans compte ni SSO ; l'app protège les requêtes du
+- Par défaut, mono-utilisateur sans connexion ; l'app protège les requêtes du
   navigateur (Origin, en-tête `X-Centurion-Request`, hôte) mais pas les autres processus du même poste.
+  Pour une équipe : connexion LDAP ou Google, rôles et jetons d'API, voir
+  [AUTH.md](AUTH.md).
 - Aucune donnée ne quitte la machine, sauf via le serveur MCP stdio (voir ci-dessus).
 - Pas de notion automatique de retard/SLA, pas de chiffrement applicatif, pas
   d'inviolabilité de l'audit.

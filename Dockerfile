@@ -2,7 +2,8 @@
 
 # Stage build: full Node image on Debian 13 (trixie) so better-sqlite3 can
 # compile its native binding, then produce a pruned production tree.
-FROM node:24-trixie-slim AS build
+# Base images are pinned by digest (Dependabot keeps them current).
+FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS build
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
@@ -26,10 +27,11 @@ RUN mkdir -p /data/app && chown 65532:65532 /data /data/app
 # Stage runtime: distroless Node 24 on Debian 13 (trixie, same release as the
 # build stage). No shell, no package manager, non-root user 65532.
 # The Node binary lives at /nodejs/bin/node in distroless nodejs images.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot AS runtime
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6 AS runtime
 LABEL org.opencontainers.image.source="https://github.com/msafla/centurion" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.title="CENTURION"
+      org.opencontainers.image.title="CENTURION" \
+      org.opencontainers.image.description="Plan de contrôle GRC annuel, auto-hébergé"
 WORKDIR /app
 ENV NODE_ENV=production \
     CENTURION_DATA_DIR=/data/app \

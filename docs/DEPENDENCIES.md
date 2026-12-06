@@ -24,6 +24,9 @@ testée sans preuve d'exécution.
 | @fastify/static | 10.1.5 | MIT | Service du build UI |
 | @fastify/multipart | 10.1.2 | MIT | Upload d'import |
 | @fastify/rate-limit | 11.2.0 | MIT | Limites de débit |
+| @fastify/cookie | 11.1.5 | MIT | Cookies de session (mode authentifié) |
+| ldapts | 9.3.6 | MIT | Client LDAP (search-then-bind, LDAPS, StartTLS) |
+| openid-client | 6.9.1 | MIT | OpenID Connect (Google et autres), PKCE |
 | @modelcontextprotocol/server | 2.3.0 | Apache-2.0 | SDK MCP v2 (serveur, `serveStdio`) |
 | @modelcontextprotocol/client | 2.3.0 | Apache-2.0 | SDK MCP v2 (client de test, négociation legacy/modern) |
 | @modelcontextprotocol/server-legacy | 2.3.0 | Apache-2.0 | Shim clients legacy (protocole pré-2026) |
@@ -49,6 +52,7 @@ testée sans preuve d'exécution.
 | Paquet | Version | Licence | Rôle |
 | --- | --- | --- | --- |
 | typescript | 7.0.2 | Apache-2.0 | Compilateur strict (typecheck) |
+| oauth2-mock-server | 9.3.0 | MIT | Fournisseur OIDC simulé pour les tests d'authentification |
 | vite | 8.3.2 | MIT | Build UI |
 | @vitejs/plugin-react | 6.1.1 | MIT | Intégration React |
 | tailwindcss / @tailwindcss/vite | 4.3.3 | MIT | Tailwind v4 |

@@ -1,0 +1,46 @@
+# CENTURION served to a team over HTTPS, with sign-in (LDAP and/or Google).
+#
+#   cp deploy/centurion.env.example deploy/centurion.env   # fill it in
+#   export CENTURION_DOMAIN=grc.example.com                 # DNS points here
+#   docker compose -f deploy/compose.public.yaml up -d
+#
+# Caddy obtains and renews the TLS certificate automatically (ports 80/443).
+# CENTURION refuses to start on a non-loopback public URL without
+# authentication or without https://.
+services:
+  centurion:
+    image: ghcr.io/msafla/centurion:${CENTURION_VERSION:-latest}
+    env_file: centurion.env
+    expose: ["4317"]
+    volumes:
+      - centurion-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    depends_on: [centurion]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CENTURION_DOMAIN: ${CENTURION_DOMAIN:?set CENTURION_DOMAIN}
+    command: caddy reverse-proxy --from ${CENTURION_DOMAIN} --to centurion:4317
+    volumes:
+      - caddy-data:/data
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  centurion-data:
+  caddy-data:
