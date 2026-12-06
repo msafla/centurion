@@ -5,136 +5,107 @@
 **C**ontrols, **E**vidence, **N**orms & **T**racking: a **U**nified **R**egister, **I**ndependent, **O**pen, **N**ative
 
 [![check](https://github.com/msafla/centurion/actions/workflows/check.yml/badge.svg)](https://github.com/msafla/centurion/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/msafla/centurion)](https://github.com/msafla/centurion/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-CENTURION est un outil local de suivi d'un plan annuel de contrôles cyber et IT. Il répond à un besoin concret : voir quelles occurrences tombent dans l'année, lesquelles ont été réalisées et avec quels justificatifs, sans envoyer ces données sur un SaaS. L'application tourne sur votre poste, dans un conteneur Docker, et ses données ne quittent la machine que si vous la branchez à un assistant IA via MCP.
-
-Le dépôt sert aussi de référence d'implémentation : voici comment on peut construire ce genre d'outil — API Fastify, base SQLite, interface React/Vite, tests, image Docker durcie et scannée en CI. Si votre besoin est proche, reprenez le code et adaptez-le.
-
-La documentation d'utilisation est en français.
-
-> **[Notice d'utilisation illustrée](docs/NOTICE.md)** — installation, tour des écrans avec captures, workflows du quotidien et connexion MCP. Version page web autonome : [docs/notice.html](docs/notice.html).
+CENTURION suit un plan annuel de contrôles cyber et IT, sur votre poste. Il
+répond à trois questions simples : quels contrôles tombent cette année, lesquels
+ont été faits, et avec quelles preuves. Les données restent sur votre machine,
+sans compte, sans SaaS et sans télémétrie.
 
 ## English summary
 
-**C**ontrols, **E**vidence, **N**orms & **T**racking: a **U**nified **R**egister, **I**ndependent, **O**pen, **N**ative.
+CENTURION is a local-first, single-user app for tracking an annual cyber/IT
+control plan: recurring checks, audited completions, evidence, multi-year
+trends and CSV/PDF exports. It runs in a hardened Docker container on your
+machine, and an optional MCP server lets an AI assistant read the plan, with
+every write held for human approval. MIT licensed; documentation in French.
 
-CENTURION is a local-first, single-user app for tracking an annual cyber/IT control plan: recurring occurrences, audited completions, evidence uploads, multi-year trends, CSV/PDF exports, backups and restore, plus a read-only-by-default MCP stdio server. Built with TypeScript, Fastify, SQLite and React/Vite, it runs on Linux through a hardened Docker image. It is written as a reference implementation — tested, hardened and scanned — that you can take and adapt if your need is close. Documentation is in French.
+## À qui il s'adresse
+
+- Responsables sécurité (RSSI), contrôle interne, équipes GRC et IT de petites
+  et moyennes structures.
+- Toute personne qui tient aujourd'hui son plan de contrôles dans un tableur et
+  veut une trace fiable des réalisations et des justificatifs.
+- Les développeurs qui cherchent un exemple complet et durci d'application
+  locale reliée à un assistant IA par MCP.
+
+## Ce que fait l'outil
+
+- **Planifier** : contrôles récurrents (mensuel, trimestriel, semestriel,
+  annuel ou dates choisies), générés automatiquement sur l'année.
+- **Tracer** : chaque réalisation garde sa date, sa conformité, son commentaire
+  et sa référence de preuve. Les corrections sont journalisées.
+- **Prouver** : justificatifs joints (PDF, images, texte), conservés avec leur
+  empreinte SHA-256.
+- **Piloter** : synthèse, tendances sur plusieurs années, couverture des
+  clauses de référentiels (ISO 27001, ISAE 3402…), recherche.
+- **Partager** : exports CSV et rapport PDF ; import depuis un tableur CSV/XLSX.
+- **Protéger** : sauvegardes automatiques et manuelles, restauration encadrée.
+- **Brancher une IA** : serveur MCP en lecture seule par défaut. Une IA peut
+  proposer une modification, mais rien ne change sans votre approbation dans
+  l'interface. Un *Code Mode* optionnel permet à l'IA d'enchaîner plusieurs
+  lectures dans un script isolé.
+
+Les exemples ISO 27001 et ISAE 3402 illustrent le suivi ; ils ne constituent ni
+une évaluation de conformité ni une opinion d'assurance.
 
 ## Captures d'écran
-
-Captures réelles sur le jeu de démonstration (plan 2028), régénérables via `npm run capture` :
 
 ![Synthèse](docs/screenshots/synthese.png)
 ![Plan annuel](docs/screenshots/plan-annuel.png)
 ![Tendances](docs/screenshots/tendances.png)
 
-## Ce que fait l'outil
+## Démarrer en deux minutes
 
-- Plan annuel de contrôles avec occurrences récurrentes (mensuel, trimestriel, semestriel, annuel ou dates explicites), générées à partir d'une date d'ancrage.
-- Réalisations auditées : conformité, date de réalisation, commentaire, référence de preuve ; les corrections gardent leur identifiant et sont journalisées (avant/après).
-- Justificatifs uploadés (PDF, PNG, JPEG ou TXT, ≤ 5 MiB), stockés sous le répertoire de données avec leur hash SHA-256.
-- Tendances multi-années, mapping manuel de clauses de référentiels, recherche globale, archivage des contrôles.
-- Exports CSV et PDF bornés (rapport PDF limité à 1 000 occurrences), import CSV/XLSX revu puis appliqué de façon atomique.
-- Sauvegardes cohérentes et restauration journalisée.
-- Serveur MCP en stdio, lecture seule par défaut.
-
-Les exemples ISO 27001 et ISAE 3402 servent à illustrer le suivi et la traçabilité ; ils ne constituent ni une évaluation de conformité ni une opinion d'assurance.
-
-## Démarrage (Docker)
-
-Plateforme supportée : **Linux, via Docker**. Windows et macOS ne sont pas supportés nativement. Aucun accès réseau n'est requis au runtime ; aucune télémétrie, aucun CDN.
+Prérequis : Linux et Docker.
 
 ```bash
+git clone https://github.com/msafla/centurion.git
+cd centurion
 docker compose up -d --build
 ```
 
-Ouvrez <http://127.0.0.1:4317> dans votre navigateur. Le port 4317 n'est publié que sur `127.0.0.1` de l'hôte.
+Ouvrez <http://127.0.0.1:4317>. L'application n'écoute que sur votre machine ;
+aucun accès réseau n'est nécessaire une fois l'image construite.
 
-## Données et sauvegardes
-
-Dans Docker, les données vivent dans le volume nommé `centurion-data` monté sur `/data`, avec `CENTURION_DATA_DIR=/data/app` dans l'image : le verrou d'instance `<dataDir>.lock` est un frère du répertoire de données et doit rester dans le volume inscriptible, pas à la racine du système de fichiers en lecture seule. Hors Docker (développement), c'est `CENTURION_DATA_DIR` ou `~/.local/share/centurion` sous Linux. Un seul processus possède SQLite et les fichiers d'instance ; un verrou exclusif bloque une seconde instance.
-
-- Sauvegardes cohérentes (`better-sqlite3.backup()`), catalogue externe durable, rétention de 20 sauvegardes automatiques plus toutes les manuelles.
-- Restauration journalisée, avec aperçu de 15 minutes, `pre_restore` conservé et nouvel `engine_epoch` ; reprise possible après un arrêt.
-- Imports et artefacts temporaires nettoyés au démarrage et périodiquement.
-
-## MCP
-
-Voir [`docs/MCP.md`](docs/MCP.md) pour le détail. En résumé :
+Pour brancher un assistant IA (Claude Code, Claude Desktop, Codex…) :
 
 ```bash
-docker compose up -d --build
-docker exec -i centurion /nodejs/bin/node dist/mcp/server.js
+claude mcp add --transport stdio centurion -- \
+  docker exec -i centurion /nodejs/bin/node dist/mcp/server.js
 ```
 
-Le serveur MCP tourne en stdio, quel que soit l'hôte (Claude Code, Codex, VS Code, OpenCode, Claude Desktop…). Exemple de configuration `.mcp.json` :
+**Attention** : les données lues par un assistant IA peuvent être transmises
+par cet assistant à son fournisseur de modèle.
 
-```json
-{
-  "mcpServers": {
-    "centurion": {
-      "type": "stdio",
-      "command": "docker",
-      "args": ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
-    }
-  }
-}
-```
+## Documentation
 
-En développement (hors Docker, Linux + Node 24), le lanceur `scripts/mcp-stdio.sh` reste disponible :
+| Document | Pour qui | Contenu |
+| --- | --- | --- |
+| [Notice d'utilisation](docs/NOTICE.md) ([version web](docs/notice.html)) | Utilisateurs | Tour des écrans, usages du quotidien |
+| [Notice de l'API](docs/API.md) | Intégrateurs, scripts | Appeler l'API HTTP locale : règles, exemples, référence des routes |
+| [Serveur MCP](docs/MCP.md) | Utilisateurs d'assistants IA | Outils, permissions, approbations, Code Mode |
+| [Maintenance](docs/MAINTENANCE.md) | Mainteneurs, contributeurs | Architecture, développement, tests, Docker, CI, publication |
+| [Contribuer](CONTRIBUTING.md) | Contributeurs | Règles et vérifications avant une pull request |
+| [Sécurité](SECURITY.md) | Tous | Modèle de menace, signalement privé de vulnérabilité |
+| [Historique](CHANGELOG.md) | Tous | Évolutions par version |
 
-```bash
-env CENTURION_DATA_DIR="$PWD/data/demo" "$PWD/scripts/mcp-stdio.sh"
-```
+## Limites assumées
 
-Lecture seule par défaut, dix outils : `list_plans`, `get_plan`, `list_controls`, `get_control`, `list_occurrences`, `get_summary`, `get_trends`, `list_clauses`, `export_controls_csv`, `generate_report_pdf`. Les écritures (`create_control`, `update_control_metadata`, `set_occurrence`) sont désactivées par défaut ; on les active par permission dans Paramètres → Permissions MCP, et chaque appel d'écriture ne crée qu'une proposition, qui ne modifie aucune donnée avant une approbation explicite dans l'UI (Paramètres → Approbations MCP).
+- Mono-utilisateur : pas de comptes, pas de SSO, pas de rôles.
+- Le journal d'audit trace les modifications mais n'est pas infalsifiable ; il
+  n'a pas valeur de preuve pour un auditeur.
+- Pas de suivi automatique des retards ni de chiffrement applicatif.
+- Linux via Docker uniquement.
+- Projet maintenu par une seule personne, sans support garanti.
 
-**Attention** : les données renvoyées à un hôte IA peuvent être transmises par cet hôte à son fournisseur de modèle.
-
-## Durcissement du conteneur
-
-- Image `gcr.io/distroless/nodejs24-debian13:nonroot` : pas de shell, pas de gestionnaire de paquets ; exécution sous l'UID 65532 (non-root).
-- Système de fichiers racine en lecture seule (`read_only: true`) avec `tmpfs /tmp` ; `cap_drop: [ALL]` ; `no-new-privileges:true` ; `pids_limit: 128` ; `mem_limit: 512m`.
-- Port publié uniquement sur `127.0.0.1:4317:4317`.
-- `HEALTHCHECK` en Node (forme exec, sans shell) sur `GET /health`.
-- Scan Trivy (sévérité CRITICAL) de l'image dans la CI GitHub, qui tourne sur Ubuntu avec trois jobs : `check`, `e2e` et `docker`.
-
-## Développement
-
-Prérequis : Linux, Node.js 24 LTS (`>=24 <25`) et npm 11.
-
-```bash
-npm ci
-npm run dev          # backend + Vite sur 5173
-npm run dev:demo     # démo reproductible (dataDir data/demo, horloge fixe 2028-04-15, plan 2028)
-npm run demo:reset -- --confirm   # remet la démo à l'état déterministe (refuse hors data/demo et si une instance tourne)
-npm run build
-npm run start        # UI compilée + API sur http://127.0.0.1:4317
-```
-
-Qualité :
-
-```bash
-npm run check          # typecheck + lint + 177 tests (unitaires, intégration, sécurité, MCP)
-npm run test:e2e       # 9 scénarios Playwright Chromium contre un build de production
-npm run audit:deps     # npm audit --omit=dev --audit-level=high (réseau requis)
-```
-
-## Avant de le reprendre
-
-CENTURION est mono-utilisateur : pas de comptes, pas de SSO, pas de rôles. Le journal d'audit n'est pas infalsifiable et n'a aucune valeur de preuve pour un auditeur. Il n'y a pas de support ni de feuille de route garantie. Pour un outil GRC multi-utilisateur complet, des projets open source comme CISO Assistant (intuitem) ou eramba couvrent un périmètre plus large ; CENTURION se limite volontairement au suivi du plan annuel de contrôles et se lit en un après-midi.
-
-## Limites et hors périmètre
-
-- Mono-utilisateur, sans compte ni SSO ; l'application protège les requêtes du navigateur (Origin, en-tête `X-Centurion-Request`, hôte), pas les autres processus du même poste.
-- Pas de notion automatique de retard/SLA, pas de chiffrement applicatif, pas d'inviolabilité de l'audit. Les justificatifs sont bornés et typés, mais ne sont pas scannés par antivirus.
-- MCP stdio uniquement (pas de transport réseau).
-- Voir `docs/process/EXECUTION.md` pour l'état exact de l'implémentation.
-
-## Versions et contributions
-
-Historique des versions : [`CHANGELOG.md`](CHANGELOG.md). Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md). Vulnérabilités : [`SECURITY.md`](SECURITY.md) (signalement privé).
+Pour un outil GRC multi-utilisateur complet, des projets open source comme
+CISO Assistant (intuitem) ou eramba couvrent un périmètre plus large. CENTURION
+se limite volontairement au plan annuel de contrôles et se lit en un
+après-midi : reprenez le code et adaptez-le si votre besoin est proche.
 
 ## Licence
 
-Code MIT (`LICENSE`). Police Poppins sous SIL Open Font License 1.1 (`licences/Poppins-OFL.txt`).
+Code sous licence MIT ([`LICENSE`](LICENSE)). Police Poppins sous SIL Open Font
+License 1.1 ([`licences/Poppins-OFL.txt`](licences/Poppins-OFL.txt)).

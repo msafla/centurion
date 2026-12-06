@@ -6,6 +6,27 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- *Code Mode* MCP optionnel (`CENTURION_MCP_MODE=code`) : deux outils,
+  `search_api` (déclarations TypeScript des opérations autorisées) et `execute`
+  (JavaScript exécuté dans QuickJS/WebAssembly, dans un worker terminé à
+  l'échéance ; 15 s, 32 MiB, 50 appels d'API par exécution). Mêmes
+  permissions, validations, limites et approbations que le mode par outils,
+  qui reste le défaut.
+
+### Documentation
+
+- README général réécrit pour présenter le projet ; nouveau guide de
+  maintenance (`docs/MAINTENANCE.md`) ; `docs/API.md` devient une notice
+  d'utilisation (en-têtes, parcours curl vérifié, pagination, filtres,
+  erreurs) suivie de la référence des routes.
+
+### Modifié
+
+- Les opérations MCP sont décrites une seule fois (`src/mcp/catalog.ts`) et
+  partagées par les deux modes.
+
 ## [1.0.0] - 2026-12-05
 
 Première version publique.
