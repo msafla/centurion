@@ -1,14 +1,25 @@
+import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import type { Page, PlanDto } from '../shared/schemas';
 import { BrandMark } from './components/BrandMark';
 import { api } from './lib/api';
+import {
+  AuthContext,
+  type AuthState,
+  type AuthUser,
+  canFor,
+  ROLE_LABELS,
+  type Role,
+  useAuth,
+} from './lib/auth-context';
 import { PlanContext, type PlanState } from './lib/plan-context';
 import { AnnualPlan } from './pages/AnnualPlan';
 import { ArchivedControls } from './pages/ArchivedControls';
 import { ControlDetail } from './pages/ControlDetail';
 import { Trends } from './pages/Trends';
 import { Import } from './pages/Import';
+import { Login, type Provider } from './pages/Login';
 import { References } from './pages/References';
 import { Reporting } from './pages/Reporting';
 import { Search } from './pages/Search';
@@ -27,7 +38,74 @@ const NAV = [
   { to: '/settings', label: 'Paramètres' },
 ];
 
+function initials(name: string): string {
+  const parts = name.split(/[\s@.]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
+type Session = {
+  mode: 'none' | 'enabled';
+  user: AuthUser | null;
+  role: Role | null;
+  providers: Provider[];
+};
+
 export function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
+
+  const loadSession = useCallback(async () => {
+    try {
+      const [me, config] = await Promise.all([
+        api.get<{ mode: Session['mode']; user: AuthUser | null; role: Role | null }>(
+          '/api/v1/auth/me',
+        ),
+        api.get<{ providers: Provider[] }>('/api/v1/auth/config'),
+      ]);
+      setSession({ mode: me.mode, user: me.user, role: me.role, providers: config.providers });
+    } catch (cause) {
+      setBootError(String(cause));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSession();
+    const onLost = () => void loadSession();
+    window.addEventListener('centurion:unauthenticated', onLost);
+    return () => window.removeEventListener('centurion:unauthenticated', onLost);
+  }, [loadSession]);
+
+  if (bootError) {
+    return (
+      <p className="p-6 text-sm text-red-700" role="alert">
+        {bootError}
+      </p>
+    );
+  }
+  if (!session) return null;
+  if (session.mode === 'enabled' && !session.user) {
+    return <Login providers={session.providers} onSignedIn={() => void loadSession()} />;
+  }
+
+  const auth: AuthState = {
+    mode: session.mode,
+    user: session.user,
+    role: session.role,
+    can: (role) => canFor(session.role, role),
+    logout: async () => {
+      await api.post('/api/v1/auth/logout');
+      await loadSession();
+    },
+  };
+  return (
+    <AuthContext.Provider value={auth}>
+      <Workspace />
+    </AuthContext.Provider>
+  );
+}
+
+function Workspace() {
+  const auth = useAuth();
   const [plans, setPlans] = useState<PlanDto[]>([]);
   const [referentials, setReferentials] = useState<{ slug: string; label: string }[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
@@ -37,8 +115,8 @@ export function App() {
 
   const reloadPlans = useCallback(async () => {
     const [page, catalog] = await Promise.all([
-      api.get<Page<PlanDto>>('/api/plans', { page_size: 100 }),
-      api.get<{ slug: string; label: string }[]>('/api/referentials'),
+      api.get<Page<PlanDto>>('/api/v1/plans', { page_size: 100 }),
+      api.get<{ slug: string; label: string }[]>('/api/v1/referentials'),
     ]);
     setPlans(page.items);
     setReferentials(catalog);
@@ -93,7 +171,7 @@ export function App() {
                     to={item.to}
                     end={item.to === '/'}
                     className={({ isActive }) =>
-                      `shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${
+                      `shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 2xl:px-2.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${
                         isActive
                           ? 'bg-[var(--color-brand-primary)] text-white'
                           : 'text-[var(--color-text-secondary)] hover:bg-[rgb(69_29_199/0.08)] hover:text-[var(--color-brand-primary)]'
@@ -108,7 +186,7 @@ export function App() {
                 <span className="sr-only">Plan</span>
                 <select
                   aria-label="Choix du plan"
-                  className="max-w-44 rounded-full border border-[var(--color-border-brand)] bg-white/80 px-3 py-1.5 text-sm text-[var(--color-ink)]"
+                  className="max-w-36 2xl:max-w-44 rounded-full border border-[var(--color-border-brand)] bg-white/80 px-3 py-1.5 text-sm text-[var(--color-ink)]"
                   value={plan?.id ?? ''}
                   onChange={(event) => setSelectedId(event.target.value)}
                 >
@@ -120,6 +198,36 @@ export function App() {
                   ))}
                 </select>
               </label>
+              {auth.user ? (
+                <div className="flex shrink-0 items-center gap-1 text-sm">
+                  <span
+                    className="flex items-center gap-2"
+                    title={`${auth.user.display_name} · ${auth.role ? ROLE_LABELS[auth.role] : ''}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid h-7 w-7 place-items-center rounded-full bg-[var(--color-brand-primary)] text-xs font-semibold text-white"
+                    >
+                      {initials(auth.user.display_name)}
+                    </span>
+                    <span className="sr-only 2xl:not-sr-only 2xl:text-[var(--color-text-secondary)]">
+                      {auth.user.display_name} ·{' '}
+                      <span className="font-medium text-[var(--color-ink)]">
+                        {auth.role ? ROLE_LABELS[auth.role] : ''}
+                      </span>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Se déconnecter"
+                    title="Se déconnecter"
+                    className="grid h-8 w-8 place-items-center rounded-full text-[var(--color-brand-primary)] outline-none hover:bg-[rgb(69_29_199/0.08)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                    onClick={() => void auth.logout()}
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : null}
             </div>
           </header>
 
@@ -130,6 +238,11 @@ export function App() {
           ) : null}
 
           <main id="contenu" tabIndex={-1} className="mx-auto max-w-7xl px-6 py-8 outline-none">
+            {auth.mode === 'enabled' && !auth.can('editor') ? (
+              <p className="mb-6 rounded-md border border-[var(--color-border-brand)] bg-white/70 px-3 py-2 text-sm text-[var(--color-text-secondary)]">
+                Accès en lecture seule : les modifications seront refusées.
+              </p>
+            ) : null}
             <Routes>
               <Route path="/" element={<Summary />} />
               <Route path="/search" element={<Search />} />

@@ -66,7 +66,7 @@ export function SchedulePreview({
     setError(null);
     try {
       const result = await api.post<Preview>(
-        `/api/plans/${planId}/controls/${control.id}/schedule-preview`,
+        `/api/v1/plans/${planId}/controls/${control.id}/schedule-preview`,
         {
           schedule: schedulePayload(),
           active_from: control.active_from,
@@ -86,7 +86,7 @@ export function SchedulePreview({
     setError(null);
     try {
       const result = await api.post<{ control: ControlDto }>(
-        `/api/plans/${planId}/controls/${control.id}/schedule-apply`,
+        `/api/v1/plans/${planId}/controls/${control.id}/schedule-apply`,
         { preview_id: preview.preview_id },
       );
       onApplied(result.control);

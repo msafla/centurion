@@ -7,6 +7,7 @@ import type { Config } from './config';
 import { registerErrorHandler } from './http/errors';
 import { registerGuards } from './http/guards';
 import { registerSecurityHeaders } from './http/headers';
+import { registerApiVersioning, rewriteVersionedUrl } from './http/versioning';
 import { registerBackupRoutes } from './routes/backups';
 import { registerClauseRoutes } from './routes/clauses';
 import { registerControlRoutes } from './routes/controls';
@@ -19,25 +20,43 @@ import { registerReferentialRoutes } from './routes/referentials';
 import { registerReportingRoutes } from './routes/reporting';
 import { registerSearchRoutes } from './routes/search';
 import { registerTrendRoutes } from './routes/trends';
+import { type AuthServices, createAuthServices, registerAuth } from './auth/plugin';
 import type { Runtime } from './runtime';
 
 export type AppDeps = {
   config: Config;
   clock: Clock;
   runtime?: Runtime;
+  /** Injected in tests; built from the configuration otherwise. */
+  auth?: AuthServices;
 };
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config } = deps;
   const app = Fastify({
     logger: false,
-    trustProxy: false,
+    trustProxy: config.trustProxy,
     bodyLimit: config.bodyLimitBytes,
+    // `/api/v1/...` is the versioned API; routes are registered once under
+    // `/api/...` and the unversioned form stays as a deprecated alias.
+    rewriteUrl: (request) => rewriteVersionedUrl(request.url ?? '/'),
   });
+
+  registerApiVersioning(app);
 
   registerSecurityHeaders(app, config);
   registerGuards(app, config);
   registerErrorHandler(app);
+  await registerAuth(
+    app,
+    config,
+    deps.auth ??
+      (deps.runtime
+        ? createAuthServices(config, deps.runtime.dataDir)
+        : { store: null, password: null, oidc: null }),
+    // Sessions and tokens follow wall-clock time, not the (possibly fixed) business clock.
+    () => new Date(),
+  );
 
   app.get('/health', async () => ({ status: 'ok', schema_version: config.schemaVersion }));
 
@@ -83,6 +102,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       '/import',
       '/settings',
       '/control/:controlId',
+      '/login',
     ]) {
       app.get(path, (_request, reply) => reply.sendFile('index.html'));
     }

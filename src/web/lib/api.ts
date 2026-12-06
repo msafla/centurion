@@ -27,8 +27,11 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   const text = await response.text();
   const data = text ? (JSON.parse(text) as unknown) : undefined;
   if (!response.ok) {
-    const error = (data as { error?: { code?: string; message?: string; fields?: Record<string, string[]> } })
-      ?.error;
+    // The session expired or was closed: let the shell show the sign-in page.
+    if (response.status === 401) window.dispatchEvent(new Event('centurion:unauthenticated'));
+    const error = (
+      data as { error?: { code?: string; message?: string; fields?: Record<string, string[]> } }
+    )?.error;
     throw new ApiClientError(
       response.status,
       error?.code ?? 'request_error',

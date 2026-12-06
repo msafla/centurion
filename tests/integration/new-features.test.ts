@@ -167,7 +167,9 @@ function multipartFile(
       Buffer.from('\r\n'),
     );
   } else {
-    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="note"\r\n\r\nrien\r\n`));
+    parts.push(
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="note"\r\n\r\nrien\r\n`),
+    );
   }
   parts.push(Buffer.from(`--${boundary}--\r\n`));
   return {
@@ -228,20 +230,30 @@ describe('trends', () => {
       headers: readHeaders,
     });
     expect(filtered.statusCode).toBe(200);
-    const point = (filtered.json() as Array<{ year: number; summary: { counts: Record<string, number>; by_clause: Array<{ clause: { code: string }; counts: Record<string, number> }> } }>).find(
-      (p) => p.year === 2028,
-    );
+    const point = (
+      filtered.json() as Array<{
+        year: number;
+        summary: {
+          counts: Record<string, number>;
+          by_clause: Array<{ clause: { code: string }; counts: Record<string, number> }>;
+        };
+      }>
+    ).find((p) => p.year === 2028);
     expect(point?.summary.counts.total).toBe(3);
     expect(point?.summary.by_clause).toHaveLength(1);
     expect(point?.summary.by_clause[0]?.clause.code).toBe('A.1.1');
     expect(point?.summary.by_clause[0]?.counts.total).toBe(3);
 
     const all = await app.inject({ method: 'GET', url: '/api/trends', headers: readHeaders });
-    const byClause = (
-      (all.json() as Array<{ year: number; summary: { by_clause: Array<{ clause: { code: string }; counts: Record<string, number> }> } }>).find(
-        (p) => p.year === 2028,
-      )?.summary.by_clause ?? []
-    );
+    const byClause =
+      (
+        all.json() as Array<{
+          year: number;
+          summary: {
+            by_clause: Array<{ clause: { code: string }; counts: Record<string, number> }>;
+          };
+        }>
+      ).find((p) => p.year === 2028)?.summary.by_clause ?? [];
     expect(byClause[0]?.counts.conforme).toBe(1);
   });
 
@@ -262,14 +274,22 @@ describe('search', () => {
     const { app } = await makeApp();
     await setup(app, 'AC-1');
     for (const q of ['ac-1', 'AC-1', 'titre', 'DESCRIPTION']) {
-      const res = await app.inject({ method: 'GET', url: `/api/search?q=${encodeURIComponent(q)}`, headers: readHeaders });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/search?q=${encodeURIComponent(q)}`,
+        headers: readHeaders,
+      });
       expect(res.statusCode).toBe(200);
       const rows = res.json() as Array<{ control_id: string; code: string }>;
       expect(rows).toHaveLength(1);
       expect(rows[0]?.code).toBe('AC-1');
     }
-    const none = await app.inject({ method: 'GET', url: '/api/search?q=zzz', headers: readHeaders });
-    expect((none.json() as unknown[])).toHaveLength(0);
+    const none = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=zzz',
+      headers: readHeaders,
+    });
+    expect(none.json() as unknown[]).toHaveLength(0);
   });
 
   it('escapes LIKE wildcards but matches literal percent', async () => {
@@ -279,15 +299,28 @@ describe('search', () => {
       method: 'POST',
       url: `/api/plans/${planId}/controls`,
       headers: headers(),
-      payload: { ...metadata, code: 'PCT', title: '100% couvert', schedule: { kind: 'explicit', dates: DATES } },
+      payload: {
+        ...metadata,
+        code: 'PCT',
+        title: '100% couvert',
+        schedule: { kind: 'explicit', dates: DATES },
+      },
     });
 
-    const wildcard = await app.inject({ method: 'GET', url: '/api/search?q=%25', headers: readHeaders });
+    const wildcard = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=%25',
+      headers: readHeaders,
+    });
     const rows = wildcard.json() as Array<{ code: string }>;
     expect(rows.map((r) => r.code)).toEqual(['PCT']);
 
-    const underscore = await app.inject({ method: 'GET', url: '/api/search?q=_', headers: readHeaders });
-    expect((underscore.json() as unknown[])).toHaveLength(0);
+    const underscore = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=_',
+      headers: readHeaders,
+    });
+    expect(underscore.json() as unknown[]).toHaveLength(0);
   });
 
   it('rejects a missing or oversized q with 422', async () => {
@@ -311,7 +344,11 @@ describe('search', () => {
         method: 'POST',
         url: `/api/plans/${planId}/controls`,
         headers: headers(),
-        payload: { ...metadata, code: `SX${String(i).padStart(2, '0')}`, schedule: { kind: 'explicit', dates: DATES } },
+        payload: {
+          ...metadata,
+          code: `SX${String(i).padStart(2, '0')}`,
+          schedule: { kind: 'explicit', dates: DATES },
+        },
       });
     }
     await app.inject({
@@ -371,7 +408,12 @@ describe('clauses', () => {
       { code: 'A', title: '' },
       { code: 'A', title: 't', extra: 1 },
     ]) {
-      const res = await app.inject({ method: 'POST', url: '/api/clauses', headers: headers(), payload });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/clauses',
+        headers: headers(),
+        payload,
+      });
       expect(res.statusCode).toBe(422);
     }
   });
@@ -558,7 +600,9 @@ describe('evidence', () => {
     });
     expect(restored.statusCode).toBe(200);
     expect(restored.headers['x-injected']).toBeUndefined();
-    expect(restored.headers['content-disposition']).toBe('attachment; filename="a___X-Injected_ 1__.pdf"');
+    expect(restored.headers['content-disposition']).toBe(
+      'attachment; filename="a___X-Injected_ 1__.pdf"',
+    );
   });
 
   it('rejects missing file, bad type, empty and oversized uploads', async () => {
@@ -567,7 +611,11 @@ describe('evidence', () => {
     const id = occurrenceId(runtime.db.db, controlId, '2028-01-31');
     const url = `/api/plans/${planId}/occurrences/${id}/evidence`;
 
-    const noFile = await app.inject({ method: 'POST', url, ...multipartFile(Buffer.alloc(0), '', 'application/pdf', false) });
+    const noFile = await app.inject({
+      method: 'POST',
+      url,
+      ...multipartFile(Buffer.alloc(0), '', 'application/pdf', false),
+    });
     expect(noFile.statusCode).toBe(422);
 
     const badType = await app.inject({
@@ -631,5 +679,43 @@ describe('evidence', () => {
       headers: readHeaders,
     });
     expect(badEvidence.statusCode).toBe(404);
+  });
+});
+
+describe('occurrence filter control_id', () => {
+  it('returns only the occurrences of one control and validates the id', async () => {
+    const { app } = await makeApp();
+    const { planId, controlId } = await setup(app, 'FILTER-A');
+    const other = await app.inject({
+      method: 'POST',
+      url: `/api/v1/plans/${planId}/controls`,
+      headers: headers(),
+      payload: {
+        ...metadata,
+        code: 'FILTER-B',
+        schedule: { kind: 'explicit', dates: ['2028-05-31'] },
+      },
+    });
+    expect(other.statusCode).toBe(201);
+
+    const all = await app.inject({
+      url: `/api/v1/plans/${planId}/occurrences?page_size=100`,
+      headers: readHeaders,
+    });
+    expect((all.json() as { total: number }).total).toBe(DATES.length + 1);
+
+    const one = await app.inject({
+      url: `/api/v1/plans/${planId}/occurrences?control_id=${controlId}&page_size=100`,
+      headers: readHeaders,
+    });
+    const page = one.json() as { total: number; items: { control_id: string }[] };
+    expect(page.total).toBe(DATES.length);
+    expect(page.items.every((item) => item.control_id === controlId)).toBe(true);
+
+    const bad = await app.inject({
+      url: `/api/v1/plans/${planId}/occurrences?control_id=not-a-uuid`,
+      headers: readHeaders,
+    });
+    expect(bad.statusCode).toBe(422);
   });
 });

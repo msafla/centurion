@@ -69,7 +69,7 @@ export function registerMcpRoutes(app: FastifyInstance, runtime: Runtime): void 
       const policy = updateMcpPolicy(runtime.db.db, patch, runtime.clock.nowUtc());
       // Refresh the adapter bootstrap so the new permissions apply immediately.
       writeBackendInfo(runtime.dataDir, {
-        origin: runtime.config.canonicalOrigin,
+        origin: runtime.config.localOrigin,
         epoch: runtime.engineEpoch,
         policy,
       });

@@ -45,7 +45,7 @@ export function RealizationForm({
     setError(null);
     try {
       const saved = await api.put<OccurrenceDto>(
-        `/api/plans/${planId}/occurrences/${occurrence.id}/status`,
+        `/api/v1/plans/${planId}/occurrences/${occurrence.id}/status`,
         {
           fait,
           conformite: fait ? conformite : 'non_applicable',

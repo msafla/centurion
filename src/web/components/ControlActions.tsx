@@ -66,10 +66,13 @@ export function EditControlDialog({
   async function save() {
     setError(null);
     try {
-      const updated = await api.patch<ControlDto>(`/api/plans/${planId}/controls/${control.id}`, {
-        ...values,
-        referentials: selected,
-      });
+      const updated = await api.patch<ControlDto>(
+        `/api/v1/plans/${planId}/controls/${control.id}`,
+        {
+          ...values,
+          referentials: selected,
+        },
+      );
       setOpen(false);
       onSaved(updated);
     } catch (cause) {
@@ -179,7 +182,7 @@ export function DuplicateControlDialog({
     setError(null);
     try {
       const result = await api.post<{ control: ControlDto }>(
-        `/api/plans/${planId}/controls/${control.id}/duplicate`,
+        `/api/v1/plans/${planId}/controls/${control.id}/duplicate`,
         { new_code: code },
       );
       setOpen(false);

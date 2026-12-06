@@ -21,7 +21,7 @@ export function References() {
     if (!plan) return;
     let active = true;
     api
-      .get<Summary>(`/api/plans/${plan.id}/summary`)
+      .get<Summary>(`/api/v1/plans/${plan.id}/summary`)
       .then((data) => active && setSummary(data))
       .catch((cause: unknown) => active && setError(String(cause)));
     return () => {

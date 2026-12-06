@@ -56,7 +56,7 @@ export function AnnualPlan() {
     if (!plan) return;
     let active = true;
     api
-      .get<Page<OccurrenceDto>>(`/api/plans/${plan.id}/occurrences`, {
+      .get<Page<OccurrenceDto>>(`/api/v1/plans/${plan.id}/occurrences`, {
         search: filters.search || undefined,
         referentiel: filters.referentiel || undefined,
         state: filters.state || undefined,

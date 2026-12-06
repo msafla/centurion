@@ -66,7 +66,7 @@ export function Import() {
     setPreview(null);
     const form = new FormData();
     form.append('file', file);
-    const response = await fetch(`/api/plans/${plan?.id}/imports`, {
+    const response = await fetch(`/api/v1/plans/${plan?.id}/imports`, {
       method: 'POST',
       headers: { 'X-Centurion-Request': '1' },
       body: form,
@@ -87,7 +87,7 @@ export function Import() {
     setError(null);
     try {
       const result = await api.put<PreviewResponse>(
-        `/api/plans/${plan?.id}/imports/${upload.import_id}/mapping`,
+        `/api/v1/plans/${plan?.id}/imports/${upload.import_id}/mapping`,
         {
           sheet: upload.sheets ? (upload.sheets[0] ?? undefined) : undefined,
           separator: upload.sheets ? undefined : (upload.separator ?? ';'),
@@ -106,7 +106,7 @@ export function Import() {
     if (!upload) return;
     setError(null);
     try {
-      await api.post(`/api/plans/${plan?.id}/imports/${upload.import_id}/apply`, {});
+      await api.post(`/api/v1/plans/${plan?.id}/imports/${upload.import_id}/apply`, {});
       setMessage('Import appliqué.');
       setPreview(null);
       setUpload(null);

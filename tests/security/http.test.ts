@@ -52,7 +52,7 @@ describe('host boundary', () => {
     const app = await makeApp();
     const res = await app.inject({ method: 'GET', url: '/health', headers: { host: HOST } });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: 'ok', schema_version: 3 });
+    expect(res.json()).toEqual({ status: 'ok', schema_version: 4 });
   });
 
   it('refuses a hostile Host header', async () => {
@@ -137,6 +137,28 @@ describe('browser mutation guards', () => {
       headers: { host: HOST, origin: 'http://evil.example', 'sec-fetch-site': 'cross-site' },
     });
     expect(res.statusCode).toBe(403);
+  });
+
+  it('lets a cross-site top-level navigation load a page, never the API', async () => {
+    const app = await makeApp();
+    const navigation = {
+      host: HOST,
+      'sec-fetch-site': 'cross-site',
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-dest': 'document',
+    };
+    const page = await app.inject({ method: 'GET', url: '/plan', headers: navigation });
+    expect(page.statusCode).not.toBe(403);
+    const api = await app.inject({ method: 'GET', url: '/api/v1/plans', headers: navigation });
+    expect(api.statusCode).toBe(403);
+    const exported = await app.inject({ method: 'GET', url: '/exports/x/download', headers: navigation });
+    expect(exported.statusCode).toBe(403);
+    const framed = await app.inject({
+      method: 'GET',
+      url: '/plan',
+      headers: { ...navigation, 'sec-fetch-dest': 'iframe' },
+    });
+    expect(framed.statusCode).toBe(403);
   });
 
   it('accepts a well-formed mutation', async () => {

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { BackupDto, Page, PlanDto } from '../../shared/schemas';
 import { ApiClientError, api } from '../lib/api';
+import { useAuth } from '../lib/auth-context';
 import { usePlan } from '../lib/plan-context';
+import { AccessSettings } from '../components/AccessSettings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,13 +20,27 @@ type McpPolicy = {
 const POLICY_FIELDS: { key: keyof McpPolicy; label: string; hint: string }[] = [
   { key: 'read_enabled', label: 'Lecture', hint: 'listes, fiches et synthèse' },
   { key: 'exports_enabled', label: 'Exports', hint: 'CSV et PDF' },
-  { key: 'write_create_enabled', label: 'Écriture — créer un contrôle', hint: 'proposition à approuver' },
-  { key: 'write_update_enabled', label: 'Écriture — modifier un contrôle', hint: 'proposition à approuver' },
-  { key: 'write_set_occurrence_enabled', label: 'Écriture — réalisation', hint: 'proposition à approuver' },
+  {
+    key: 'write_create_enabled',
+    label: 'Écriture — créer un contrôle',
+    hint: 'proposition à approuver',
+  },
+  {
+    key: 'write_update_enabled',
+    label: 'Écriture — modifier un contrôle',
+    hint: 'proposition à approuver',
+  },
+  {
+    key: 'write_set_occurrence_enabled',
+    label: 'Écriture — réalisation',
+    hint: 'proposition à approuver',
+  },
 ];
 
 export function Settings() {
   const { plan, reloadPlans } = usePlan();
+  const auth = useAuth();
+  const isAdmin = auth.can('admin');
   const [name, setName] = useState(plan?.name ?? '');
   const [perimeter, setPerimeter] = useState(plan?.perimeter ?? '');
   const [backups, setBackups] = useState<BackupDto[]>([]);
@@ -42,30 +58,31 @@ export function Settings() {
   }, [plan]);
 
   const loadBackups = useCallback(async () => {
-    const page = await api.get<Page<BackupDto>>('/api/backups', { page_size: 50 });
+    const page = await api.get<Page<BackupDto>>('/api/v1/backups', { page_size: 50 });
     setBackups(page.items);
   }, []);
 
   const loadProposals = useCallback(async () => {
     const page = await api.get<
       Page<{ id: string; tool: string; state: string; expires_at: string; diff: unknown }>
-    >('/api/mcp-proposals', { page_size: 50 });
+    >('/api/v1/mcp-proposals', { page_size: 50 });
     setProposals(page.items);
   }, []);
 
   const loadPolicy = useCallback(async () => {
-    setPolicy(await api.get<McpPolicy>('/api/mcp-policy'));
+    setPolicy(await api.get<McpPolicy>('/api/v1/mcp-policy'));
   }, []);
 
   useEffect(() => {
-    loadBackups().catch((cause: unknown) => setError(String(cause)));
+    // Backups are an admin area; other roles do not see the section.
+    if (isAdmin) loadBackups().catch((cause: unknown) => setError(String(cause)));
     loadProposals().catch(() => undefined);
     loadPolicy().catch(() => undefined);
-  }, [loadBackups, loadProposals, loadPolicy]);
+  }, [isAdmin, loadBackups, loadProposals, loadPolicy]);
 
   async function togglePermission(key: keyof McpPolicy, enabled: boolean) {
     await run(async () => {
-      setPolicy(await api.put<McpPolicy>('/api/mcp-policy', { [key]: enabled }));
+      setPolicy(await api.put<McpPolicy>('/api/v1/mcp-policy', { [key]: enabled }));
     }, 'Permissions MCP mises à jour.');
   }
 
@@ -114,7 +131,7 @@ export function Settings() {
           <Button
             onClick={() =>
               run(async () => {
-                await api.patch<PlanDto>(`/api/plans/${plan.id}`, { name, perimeter });
+                await api.patch<PlanDto>(`/api/v1/plans/${plan.id}`, { name, perimeter });
                 await reloadPlans();
               }, 'Plan mis à jour.')
             }
@@ -125,7 +142,7 @@ export function Settings() {
             variant="outline"
             onClick={() =>
               run(async () => {
-                await api.post(`/api/plans/${plan.id}/clone`, {});
+                await api.post(`/api/v1/plans/${plan.id}/clone`, {});
                 await reloadPlans();
               }, 'Année suivante créée.')
             }
@@ -135,81 +152,85 @@ export function Settings() {
         </div>
       </div>
 
-      <div className="space-y-3 panel p-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-medium">Sauvegardes</h2>
-          <Button
-            className="ml-auto"
-            onClick={() =>
-              run(async () => {
-                await api.post<BackupDto>('/api/backups', {});
-                await loadBackups();
-              }, 'Sauvegarde créée.')
-            }
-          >
-            Créer une sauvegarde
-          </Button>
-        </div>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-[var(--color-text-secondary)]">
-            <tr>
-              <th className="px-2 py-1">Motif</th>
-              <th className="px-2 py-1">Créée le</th>
-              <th className="px-2 py-1">Taille</th>
-              <th className="px-2 py-1" />
-            </tr>
-          </thead>
-          <tbody>
-            {backups.map((backup) => (
-              <tr key={backup.id} className="border-t border-[var(--color-border-brand)]">
-                <td className="px-2 py-1">{backup.reason}</td>
-                <td className="px-2 py-1">{backup.created_at}</td>
-                <td className="px-2 py-1 tabular-nums">{backup.size_bytes}</td>
-                <td className="px-2 py-1 text-right">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          `Restaurer la sauvegarde du ${backup.created_at} ? Les données actuelles seront remplacées (une sauvegarde « pre_restore » est créée avant).`,
-                        )
-                      ) {
-                        return;
-                      }
-                      void run(async () => {
-                        const preview = await api.post<{ id: string }>(
-                          `/api/backups/${backup.id}/restore-preview`,
-                          {},
-                        );
-                        await api.post(`/api/backups/${backup.id}/restore`, {
-                          preview_id: preview.id,
-                        });
-                        await reloadPlans();
-                        await loadBackups();
-                      }, 'Restauration effectuée.');
-                    }}
-                  >
-                    Restaurer
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {backups.length === 0 ? (
+      {isAdmin ? (
+        <div className="space-y-3 panel p-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-medium">Sauvegardes</h2>
+            <Button
+              className="ml-auto"
+              onClick={() =>
+                run(async () => {
+                  await api.post<BackupDto>('/api/v1/backups', {});
+                  await loadBackups();
+                }, 'Sauvegarde créée.')
+              }
+            >
+              Créer une sauvegarde
+            </Button>
+          </div>
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-[var(--color-text-secondary)]">
               <tr>
-                <td className="px-2 py-2 text-[var(--color-text-secondary)]" colSpan={4}>
-                  Aucune sauvegarde.
-                </td>
+                <th className="px-2 py-1">Motif</th>
+                <th className="px-2 py-1">Créée le</th>
+                <th className="px-2 py-1">Taille</th>
+                <th className="px-2 py-1" />
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {backups.map((backup) => (
+                <tr key={backup.id} className="border-t border-[var(--color-border-brand)]">
+                  <td className="px-2 py-1">{backup.reason}</td>
+                  <td className="px-2 py-1">{backup.created_at}</td>
+                  <td className="px-2 py-1 tabular-nums">{backup.size_bytes}</td>
+                  <td className="px-2 py-1 text-right">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Restaurer la sauvegarde du ${backup.created_at} ? Les données actuelles seront remplacées (une sauvegarde « pre_restore » est créée avant).`,
+                          )
+                        ) {
+                          return;
+                        }
+                        void run(async () => {
+                          const preview = await api.post<{ id: string }>(
+                            `/api/v1/backups/${backup.id}/restore-preview`,
+                            {},
+                          );
+                          await api.post(`/api/v1/backups/${backup.id}/restore`, {
+                            preview_id: preview.id,
+                          });
+                          await reloadPlans();
+                          await loadBackups();
+                        }, 'Restauration effectuée.');
+                      }}
+                    >
+                      Restaurer
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {backups.length === 0 ? (
+                <tr>
+                  <td className="px-2 py-2 text-[var(--color-text-secondary)]" colSpan={4}>
+                    Aucune sauvegarde.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      <AccessSettings />
 
       <div className="space-y-3 panel p-4">
         <h2 className="text-lg font-medium">Permissions MCP</h2>
         <p className="text-sm text-[var(--color-text-secondary)]">
-          Choisissez ce que l'adaptateur MCP est autorisé à faire. Le backend revalide chaque appel ;
-          une modification s'applique immédiatement à l'adaptateur. Les écritures restent des
+          Choisissez ce que l'adaptateur MCP est autorisé à faire. Le backend revalide chaque appel
+          ; une modification s'applique immédiatement à l'adaptateur. Les écritures restent des
           propositions à approuver ci-dessous.
         </p>
         {policy ? (
@@ -265,7 +286,7 @@ export function Settings() {
                   <Button
                     onClick={() =>
                       run(async () => {
-                        await api.post(`/api/mcp-proposals/${proposal.id}/approve`, {});
+                        await api.post(`/api/v1/mcp-proposals/${proposal.id}/approve`, {});
                         await loadProposals();
                       }, 'Proposition approuvée.')
                     }
@@ -276,7 +297,7 @@ export function Settings() {
                     variant="outline"
                     onClick={() =>
                       run(async () => {
-                        await api.post(`/api/mcp-proposals/${proposal.id}/reject`, {});
+                        await api.post(`/api/v1/mcp-proposals/${proposal.id}/reject`, {});
                         await loadProposals();
                       }, 'Proposition refusée.')
                     }

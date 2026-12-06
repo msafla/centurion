@@ -23,7 +23,7 @@ export function Search() {
       setResults([]);
       return;
     }
-    api.get<SearchResult[]>('/api/search', { q }).then(setResults).catch(() => setResults([]));
+    api.get<SearchResult[]>('/api/v1/search', { q }).then(setResults).catch(() => setResults([]));
   }, [q]);
 
   return (

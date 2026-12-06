@@ -23,11 +23,41 @@ export function registerGuards(app: FastifyInstance, config: Config): void {
 
     const origin = request.headers.origin;
     const secFetchSite = request.headers['sec-fetch-site'];
+    const path = request.url.split('?')[0] ?? '';
 
-    if (secFetchSite === 'cross-site') {
+    // An API token is not an ambient credential: a hostile page cannot attach
+    // it (no CORS), so the anti-CSRF checks below do not apply. The auth hook
+    // validates the token; an invalid one is refused there.
+    if (
+      config.auth.mode === 'enabled' &&
+      path.startsWith('/api/') &&
+      /^Bearer\s/i.test(request.headers.authorization ?? '')
+    ) {
+      return;
+    }
+    // The identity provider redirects the browser back here (top-level, cross
+    // site); state, nonce and PKCE protect this endpoint instead.
+    if (request.method === 'GET' && path === '/api/auth/oidc/callback') return;
+
+    // A top-level navigation to an application page (a link in an e-mail, the
+    // return from the identity provider) only loads the static shell: it reads
+    // nothing and changes nothing. API, exports and internal routes stay closed.
+    const isPageNavigation =
+      request.method === 'GET' &&
+      request.headers['sec-fetch-mode'] === 'navigate' &&
+      request.headers['sec-fetch-dest'] === 'document' &&
+      !path.startsWith('/api') &&
+      !path.startsWith('/exports') &&
+      !path.startsWith('/internal');
+
+    if (secFetchSite === 'cross-site' && !isPageNavigation) {
       throw new AppError(403, 'cross_site_forbidden', 'Cross-site request forbidden');
     }
-    if (typeof origin === 'string' && origin !== 'null' && !config.allowedOrigins.includes(origin)) {
+    if (
+      typeof origin === 'string' &&
+      origin !== 'null' &&
+      !config.allowedOrigins.includes(origin)
+    ) {
       throw new AppError(403, 'origin_not_allowed', 'Origin not allowed');
     }
 
@@ -45,7 +75,8 @@ export function registerGuards(app: FastifyInstance, config: Config): void {
       if (request.method !== 'DELETE') {
         const contentType = request.headers['content-type'] ?? '';
         const accepted =
-          contentType.startsWith('application/json') || contentType.startsWith('multipart/form-data');
+          contentType.startsWith('application/json') ||
+          contentType.startsWith('multipart/form-data');
         if (!accepted) {
           throw new AppError(415, 'unsupported_media_type', 'Unsupported content type');
         }

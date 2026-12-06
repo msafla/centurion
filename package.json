@@ -47,6 +47,7 @@
     "smoke": "vitest run tests/integration/dependency-smoke.test.ts --reporter=verbose"
   },
   "dependencies": {
+    "@fastify/cookie": "11.1.5",
     "@fastify/multipart": "10.1.2",
     "@fastify/rate-limit": "11.2.0",
     "@fastify/static": "10.1.5",
@@ -62,7 +63,9 @@
     "csv-parse": "7.0.3",
     "exceljs": "4.4.0",
     "fastify": "5.12.8",
+    "ldapts": "9.3.6",
     "lucide-react": "1.50.0",
+    "openid-client": "6.9.1",
     "proper-lockfile": "4.1.2",
     "quickjs-emscripten-core": "0.32.0",
     "radix-ui": "1.6.7",
@@ -86,6 +89,7 @@
     "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "6.1.1",
     "esbuild": "0.28.2",
+    "oauth2-mock-server": "9.3.0",
     "shadcn": "4.21.1",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",

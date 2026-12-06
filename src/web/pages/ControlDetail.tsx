@@ -34,7 +34,7 @@ type EvidenceDto = {
 async function allOccurrences(planId: string, controlId: string): Promise<OccurrenceDto[]> {
   const items: OccurrenceDto[] = [];
   for (let page = 1; ; page += 1) {
-    const result = await api.get<Page<OccurrenceDto>>(`/api/plans/${planId}/occurrences`, {
+    const result = await api.get<Page<OccurrenceDto>>(`/api/v1/plans/${planId}/occurrences`, {
       control_id: controlId,
       page,
       page_size: 100,
@@ -53,7 +53,9 @@ export function ControlDetail() {
   const [history, setHistory] = useState<AuditDto[]>([]);
   const [allClauses, setAllClauses] = useState<ClauseDtoLocal[]>([]);
   const [selectedClauseIds, setSelectedClauseIds] = useState<string[]>([]);
-  const [evidenceByOccurrence, setEvidenceByOccurrence] = useState<Record<string, EvidenceDto[]>>({});
+  const [evidenceByOccurrence, setEvidenceByOccurrence] = useState<Record<string, EvidenceDto[]>>(
+    {},
+  );
   const [tab, setTab] = useState<Tab>('definition');
   const [effectiveDate, setEffectiveDate] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -65,22 +67,26 @@ export function ControlDetail() {
     if (!plan || !controlId) return;
     try {
       const [controlData, filteredOccurrences, auditPage, clauses] = await Promise.all([
-        api.get<ControlDto>(`/api/plans/${plan.id}/controls/${controlId}`),
+        api.get<ControlDto>(`/api/v1/plans/${plan.id}/controls/${controlId}`),
         allOccurrences(plan.id, controlId),
-        api.get<Page<AuditDto>>(`/api/plans/${plan.id}/controls/${controlId}/audit-events`, {
+        api.get<Page<AuditDto>>(`/api/v1/plans/${plan.id}/controls/${controlId}/audit-events`, {
           page_size: 50,
         }),
-        api.get<ClauseDtoLocal[]>('/api/clauses'),
+        api.get<ClauseDtoLocal[]>('/api/v1/clauses'),
       ]);
       setControl(controlData);
       setOccurrences(filteredOccurrences);
       setHistory(auditPage.items);
       setAllClauses(clauses);
-      setSelectedClauseIds(clauses.filter((clause) => controlData.clauses.includes(clause.code)).map((clause) => clause.id));
+      setSelectedClauseIds(
+        clauses
+          .filter((clause) => controlData.clauses.includes(clause.code))
+          .map((clause) => clause.id),
+      );
       const evidenceEntries = await Promise.all(
         filteredOccurrences.map(async (occurrence) => {
           const list = await api.get<EvidenceDto[]>(
-            `/api/plans/${plan.id}/occurrences/${occurrence.id}/evidence`,
+            `/api/v1/plans/${plan.id}/occurrences/${occurrence.id}/evidence`,
           );
           return [occurrence.id, list] as const;
         }),
@@ -96,14 +102,19 @@ export function ControlDetail() {
   }, [load]);
 
   if (!plan) return <p className="text-[var(--color-text-secondary)]">Aucun plan disponible.</p>;
-  if (error && !control) return <p className="text-sm text-red-700" role="alert">{error}</p>;
+  if (error && !control)
+    return (
+      <p className="text-sm text-red-700" role="alert">
+        {error}
+      </p>
+    );
   if (!control) return <p className="text-[var(--color-text-secondary)]">Chargement…</p>;
 
   async function archive() {
     if (!plan || !control) return;
     setError(null);
     try {
-      await api.post(`/api/plans/${plan.id}/controls/${control.id}/archive`, {
+      await api.post(`/api/v1/plans/${plan.id}/controls/${control.id}/archive`, {
         effective_date: effectiveDate,
       });
       await load();
@@ -119,14 +130,21 @@ export function ControlDetail() {
     for (const file of Array.from(fileList)) {
       const formData = new FormData();
       formData.append('file', file);
-      const response = await fetch(`/api/plans/${plan.id}/occurrences/${occurrenceId}/evidence`, {
-        method: 'POST',
-        headers: { 'X-Centurion-Request': '1' },
-        body: formData,
-      });
+      const response = await fetch(
+        `/api/v1/plans/${plan.id}/occurrences/${occurrenceId}/evidence`,
+        {
+          method: 'POST',
+          headers: { 'X-Centurion-Request': '1' },
+          body: formData,
+        },
+      );
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        setError(String((payload as { error?: { message?: string } })?.error?.message ?? response.statusText));
+        setError(
+          String(
+            (payload as { error?: { message?: string } })?.error?.message ?? response.statusText,
+          ),
+        );
         return;
       }
     }
@@ -136,14 +154,14 @@ export function ControlDetail() {
   async function removeEvidence(occurrenceId: string, evidenceId: string) {
     if (!plan) return;
     setError(null);
-    await api.delete(`/api/plans/${plan.id}/occurrences/${occurrenceId}/evidence/${evidenceId}`);
+    await api.delete(`/api/v1/plans/${plan.id}/occurrences/${occurrenceId}/evidence/${evidenceId}`);
     await load();
   }
 
   async function createClause() {
     setError(null);
     try {
-      await api.post('/api/clauses', {
+      await api.post('/api/v1/clauses', {
         code: clauseCode,
         title: clauseTitle,
         ...(clauseReferential ? { referential_slug: clauseReferential } : {}),
@@ -160,7 +178,7 @@ export function ControlDetail() {
   async function saveClauses() {
     if (!plan || !control) return;
     setError(null);
-    await api.put(`/api/plans/${plan.id}/controls/${control.id}/clauses`, {
+    await api.put(`/api/v1/plans/${plan.id}/controls/${control.id}/clauses`, {
       clause_ids: selectedClauseIds,
     });
     await load();
@@ -193,7 +211,10 @@ export function ControlDetail() {
       </div>
 
       {error ? (
-        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+        <p
+          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+          role="alert"
+        >
           {error}
         </p>
       ) : null}
@@ -221,7 +242,14 @@ export function ControlDetail() {
             }`}
             onClick={() => setTab(entry)}
           >
-            {{ definition: 'Définition', calendar: 'Calendrier', realizations: 'Réalisations', history: 'Historique' }[entry]}
+            {
+              {
+                definition: 'Définition',
+                calendar: 'Calendrier',
+                realizations: 'Réalisations',
+                history: 'Historique',
+              }[entry]
+            }
           </button>
         ))}
       </div>
@@ -230,7 +258,7 @@ export function ControlDetail() {
         <dl className="grid grid-cols-1 gap-3 panel p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-[var(--color-text-secondary)]">Référentiel</dt>
-            <dd>{control.referentials.map(labelOf).join(" + ")}</dd>
+            <dd>{control.referentials.map(labelOf).join(' + ')}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--color-text-secondary)]">Référence</dt>
@@ -285,26 +313,46 @@ export function ControlDetail() {
                       </span>
                     </label>
                   ))}
-                  <Button variant="outline" onClick={() => void saveClauses().catch((cause) => setError(String(cause)))}>
+                  <Button
+                    variant="outline"
+                    onClick={() => void saveClauses().catch((cause) => setError(String(cause)))}
+                  >
                     Enregistrer les clauses
                   </Button>
                 </div>
               ) : null}
               <div className="flex flex-wrap items-end gap-2 rounded-md border border-dashed border-[var(--color-border-brand)] p-2">
                 <div>
-                  <label htmlFor="clause-code" className="text-xs text-[var(--color-text-secondary)]">
+                  <label
+                    htmlFor="clause-code"
+                    className="text-xs text-[var(--color-text-secondary)]"
+                  >
                     Code de la clause
                   </label>
-                  <Input id="clause-code" value={clauseCode} onChange={(event) => setClauseCode(event.target.value)} />
+                  <Input
+                    id="clause-code"
+                    value={clauseCode}
+                    onChange={(event) => setClauseCode(event.target.value)}
+                  />
                 </div>
                 <div className="min-w-48 flex-1">
-                  <label htmlFor="clause-title" className="text-xs text-[var(--color-text-secondary)]">
+                  <label
+                    htmlFor="clause-title"
+                    className="text-xs text-[var(--color-text-secondary)]"
+                  >
                     Intitulé de la clause
                   </label>
-                  <Input id="clause-title" value={clauseTitle} onChange={(event) => setClauseTitle(event.target.value)} />
+                  <Input
+                    id="clause-title"
+                    value={clauseTitle}
+                    onChange={(event) => setClauseTitle(event.target.value)}
+                  />
                 </div>
                 <div>
-                  <label htmlFor="clause-referential" className="text-xs text-[var(--color-text-secondary)]">
+                  <label
+                    htmlFor="clause-referential"
+                    className="text-xs text-[var(--color-text-secondary)]"
+                  >
                     Référentiel de la clause
                   </label>
                   <select
@@ -337,8 +385,7 @@ export function ControlDetail() {
       {tab === 'calendar' ? (
         <div className="space-y-4 panel p-4">
           <p className="text-sm">
-            Fréquence :{' '}
-            {FREQUENCY_LABELS[control.schedule.kind] ?? control.schedule.kind}
+            Fréquence : {FREQUENCY_LABELS[control.schedule.kind] ?? control.schedule.kind}
             {control.schedule.kind === 'explicit'
               ? ` (${control.schedule.dates.length} dates)`
               : ''}
@@ -378,7 +425,9 @@ export function ControlDetail() {
             <tbody>
               {occurrences.map((occurrence) => (
                 <tr key={occurrence.id} className="border-t border-[var(--color-border-brand)]">
-                  <td className="px-3 py-2 tabular-nums">{formatDate(occurrence.occurrence_date)}</td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatDate(occurrence.occurrence_date)}
+                  </td>
                   <td className="px-3 py-2">
                     {occurrence.realization ? (occurrence.realization.fait ? 'Oui' : 'Non') : '—'}
                   </td>
@@ -392,7 +441,7 @@ export function ControlDetail() {
                         <div key={evidence.id} className="flex items-center gap-2">
                           <a
                             className="text-[var(--color-brand-primary)] hover:underline"
-                            href={`/api/plans/${plan.id}/occurrences/${occurrence.id}/evidence/${evidence.id}/download`}
+                            href={`/api/v1/plans/${plan.id}/occurrences/${occurrence.id}/evidence/${evidence.id}/download`}
                           >
                             {evidence.original_name}
                           </a>
@@ -400,7 +449,9 @@ export function ControlDetail() {
                             type="button"
                             className="text-xs text-red-700 hover:underline"
                             onClick={() =>
-                              void removeEvidence(occurrence.id, evidence.id).catch((cause) => setError(String(cause)))
+                              void removeEvidence(occurrence.id, evidence.id).catch((cause) =>
+                                setError(String(cause)),
+                              )
                             }
                           >
                             Supprimer
@@ -413,7 +464,11 @@ export function ControlDetail() {
                           type="file"
                           multiple
                           accept="application/pdf,image/png,image/jpeg,text/plain"
-                          onChange={(event) => void uploadEvidence(occurrence.id, event.target.files).catch((cause) => setError(String(cause)))}
+                          onChange={(event) =>
+                            void uploadEvidence(occurrence.id, event.target.files).catch((cause) =>
+                              setError(String(cause)),
+                            )
+                          }
                         />
                       </label>
                     </div>
@@ -428,11 +483,8 @@ export function ControlDetail() {
       {tab === 'history' ? (
         <ol className="space-y-2">
           {history.map((event) => (
-            <li
-              key={event.id}
-              className="panel p-3 text-sm"
-            >
-              <span className="font-medium">{event.action}</span> · {event.source} ·{' '}
+            <li key={event.id} className="panel p-3 text-sm">
+              <span className="font-medium">{event.action}</span> · {event.actor ?? event.source} ·{' '}
               <span className="text-[var(--color-text-secondary)]">{event.at_utc}</span>
             </li>
           ))}

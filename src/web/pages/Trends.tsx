@@ -24,7 +24,7 @@ export function Trends() {
   useEffect(() => {
     let active = true;
     api
-      .get<TrendPoint[]>('/api/trends', {
+      .get<TrendPoint[]>('/api/v1/trends', {
         referentiel: referentiel || undefined,
         state: state || undefined,
       })

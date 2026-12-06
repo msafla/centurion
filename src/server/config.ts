@@ -1,5 +1,6 @@
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
+import { type AuthConfig, loadAuthConfig } from './auth/config';
 
 export type AppMode = 'production' | 'development' | 'demo';
 
@@ -17,7 +18,51 @@ export type Config = {
   webDistDir: string;
   schemaVersion: number;
   bodyLimitBytes: number;
+  /** Public base URL (scheme, host, port) the browser uses; defaults to the loopback origin. */
+  publicUrl: string;
+  /** Loopback origin used by local clients (MCP adapter, healthcheck). */
+  localOrigin: string;
+  /** Honour X-Forwarded-* from a reverse proxy (client IP for rate limits). */
+  trustProxy: boolean;
+  /** Secure cookies: true when the public URL is HTTPS. */
+  secureCookies: boolean;
+  auth: AuthConfig;
 };
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+export function isLoopbackUrl(url: URL): boolean {
+  return LOOPBACK_HOSTS.has(url.hostname);
+}
+
+/**
+ * Parses CENTURION_PUBLIC_URL and refuses unsafe exposures: a non-loopback
+ * URL must be HTTPS and must have authentication enabled.
+ */
+export function resolvePublicUrl(env: NodeJS.ProcessEnv, auth: AuthConfig): URL {
+  const raw = env.CENTURION_PUBLIC_URL?.trim();
+  if (!raw) return new URL('http://127.0.0.1:4317');
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`invalid CENTURION_PUBLIC_URL ${JSON.stringify(raw)}`);
+  }
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+    throw new Error('CENTURION_PUBLIC_URL must be an origin only (scheme, host, optional port)');
+  }
+  if (!isLoopbackUrl(url)) {
+    if (url.protocol !== 'https:') {
+      throw new Error('CENTURION_PUBLIC_URL must use https:// when it is not a loopback address');
+    }
+    if (auth.mode === 'none') {
+      throw new Error(
+        'refusing to expose CENTURION without authentication: set CENTURION_AUTH_PROVIDERS (ldap, oidc) or use a loopback CENTURION_PUBLIC_URL',
+      );
+    }
+  }
+  return url;
+}
 
 export function defaultDataDir(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.CENTURION_DATA_DIR;
@@ -68,8 +113,14 @@ export function loadConfig(
 
   const host = '127.0.0.1';
   const port = 4317;
-  const canonicalOrigin = `http://${host}:${port}`;
+  const auth = loadAuthConfig(env);
+  const publicUrl = resolvePublicUrl(env, auth);
+  const localOrigin = `http://${host}:${port}`;
+  const canonicalOrigin = publicUrl.origin;
   const devOrigin = 'http://127.0.0.1:5173';
+  // The loopback origin stays allowed: healthcheck, MCP adapter and local use.
+  const origins = [...new Set([canonicalOrigin, localOrigin])];
+  const hosts = [...new Set([publicUrl.host, `${host}:${port}`])];
 
   return {
     mode,
@@ -78,13 +129,18 @@ export function loadConfig(
     listenHost: resolveListenHost(env),
     port,
     canonicalOrigin,
+    localOrigin,
     devOrigin,
-    allowedOrigins: mode === 'development' ? [canonicalOrigin, devOrigin] : [canonicalOrigin],
-    allowedHosts: [`${host}:${port}`],
+    allowedOrigins: mode === 'development' ? [...origins, devOrigin] : origins,
+    allowedHosts: hosts,
     dataDir: defaultDataDir(env),
     webDistDir: join(process.cwd(), 'dist', 'web'),
-    schemaVersion: 3,
+    schemaVersion: 4,
     bodyLimitBytes: 64 * 1024,
+    publicUrl: canonicalOrigin,
+    trustProxy: env.CENTURION_TRUST_PROXY === '1',
+    secureCookies: publicUrl.protocol === 'https:',
+    auth,
     ...overrides,
   };
 }

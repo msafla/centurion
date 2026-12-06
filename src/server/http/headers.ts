@@ -35,6 +35,9 @@ export function registerSecurityHeaders(app: FastifyInstance, config: Config): v
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (config.secureCookies) {
+      reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
 
     if (
       request.url.startsWith('/api') ||

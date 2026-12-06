@@ -90,7 +90,7 @@ export function ControlForm({
     setError(null);
     setFields({});
     try {
-      const result = await api.post<{ control: ControlDto }>(`/api/plans/${planId}/controls`, {
+      const result = await api.post<{ control: ControlDto }>(`/api/v1/plans/${planId}/controls`, {
         code: state.code,
         title: state.title,
         description: state.description,

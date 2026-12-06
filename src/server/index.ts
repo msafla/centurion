@@ -49,7 +49,7 @@ try {
 
   const runtime = new Runtime(config, clock, dataDir, new OperationGate(), db, randomUUID());
   runtime.mcpToken = writeRuntimeFiles(dataDir, {
-    origin: config.canonicalOrigin,
+    origin: config.localOrigin,
     epoch: runtime.engineEpoch,
     policy: getMcpPolicy(db.db),
   });

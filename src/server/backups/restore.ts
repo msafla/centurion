@@ -250,7 +250,7 @@ export async function restoreBackup(
       .run(randomUUID(), preview.backup_id, now, JSON.stringify({ backup_id: preview.backup_id }), now);
     const newEpoch = runtime.renewEpoch();
     runtime.mcpToken = writeRuntimeFiles(runtime.dataDir, {
-      origin: runtime.config.canonicalOrigin,
+      origin: runtime.config.localOrigin,
       epoch: newEpoch,
       policy: getMcpPolicy(reopened.db),
     });

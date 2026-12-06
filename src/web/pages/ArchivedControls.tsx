@@ -14,7 +14,7 @@ export function ArchivedControls() {
     void (async () => {
       const all: ArchivedControl[] = [];
       for (const plan of plans) {
-        const page = await api.get<Page<ControlDto>>(`/api/plans/${plan.id}/controls`, {
+        const page = await api.get<Page<ControlDto>>(`/api/v1/plans/${plan.id}/controls`, {
           status: 'archived',
           page_size: 100,
         });

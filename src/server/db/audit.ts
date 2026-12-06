@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { AuditDto, Page } from '../../shared/schemas';
+import { currentActor } from '../context';
 import { AppError } from '../http/errors';
 
 export type AuditSource = 'api' | 'mcp' | 'import' | 'system';
@@ -35,6 +36,7 @@ type AuditRow = {
   before_json: string | null;
   after_json: string | null;
   source: AuditSource;
+  actor: string | null;
 };
 
 function parseJson(value: string | null): unknown {
@@ -55,14 +57,12 @@ export function listAuditEvents(
 ): Page<AuditDto> {
   const total = (
     db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM audit_events WHERE plan_id = ? AND control_id = ?',
-      )
+      .prepare('SELECT COUNT(*) AS n FROM audit_events WHERE plan_id = ? AND control_id = ?')
       .get(planId, controlId) as { n: number }
   ).n;
   const rows = db
     .prepare(
-      `SELECT id, entity_type, entity_id, action, at_utc, before_json, after_json, source
+      `SELECT id, entity_type, entity_id, action, at_utc, before_json, after_json, source, actor
          FROM audit_events
         WHERE plan_id = ? AND control_id = ?
         ORDER BY at_utc DESC, id DESC
@@ -77,6 +77,7 @@ export function listAuditEvents(
       action: row.action,
       at_utc: row.at_utc,
       source: row.source,
+      actor: row.actor,
       before: parseJson(row.before_json),
       after: parseJson(row.after_json),
     })),
@@ -94,8 +95,8 @@ export function insertAudit(
 ): void {
   db.prepare(
     `INSERT INTO audit_events
-       (id, entity_type, entity_id, plan_id, control_id, action, at_utc, before_json, after_json, source, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, entity_type, entity_id, plan_id, control_id, action, at_utc, before_json, after_json, source, actor, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     randomUUID(),
     event.entity_type,
@@ -107,6 +108,7 @@ export function insertAudit(
     serialize(event.before),
     serialize(event.after),
     source,
+    currentActor(source),
     atUtc,
   );
 }

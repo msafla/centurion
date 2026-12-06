@@ -56,8 +56,8 @@ export function Summary() {
     if (!plan) return;
     let active = true;
     Promise.all([
-      api.get<Summary>(`/api/plans/${plan.id}/summary`),
-      api.get<Page<OccurrenceDto>>(`/api/plans/${plan.id}/occurrences`, {
+      api.get<Summary>(`/api/v1/plans/${plan.id}/summary`),
+      api.get<Page<OccurrenceDto>>(`/api/v1/plans/${plan.id}/occurrences`, {
         state: 'open',
         page_size: 5,
       }),

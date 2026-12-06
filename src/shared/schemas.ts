@@ -430,6 +430,7 @@ export const AuditDtoSchema = z.object({
   action: z.string(),
   at_utc: z.string(),
   source: z.enum(['api', 'mcp', 'import', 'system']),
+  actor: z.string().nullable(),
   before: z.unknown().nullable(),
   after: z.unknown().nullable(),
 });

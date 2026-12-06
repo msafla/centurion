@@ -29,7 +29,7 @@ export function Reporting() {
     if (!plan) return;
     let active = true;
     api
-      .get<Report>(`/api/plans/${plan.id}/report`, {
+      .get<Report>(`/api/v1/plans/${plan.id}/report`, {
         referentiel: referentiel || undefined,
         search: search || undefined,
         page_size: 50,
@@ -75,10 +75,10 @@ export function Reporting() {
           </label>
           <Input id="search" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
-        <a href={`/api/plans/${plan.id}/exports/controls.csv${suffix}`}>
+        <a href={`/api/v1/plans/${plan.id}/exports/controls.csv${suffix}`}>
           <Button variant="outline">Export CSV</Button>
         </a>
-        <a href={`/api/plans/${plan.id}/exports/report.pdf${suffix}`}>
+        <a href={`/api/v1/plans/${plan.id}/exports/report.pdf${suffix}`}>
           <Button variant="outline">Export PDF</Button>
         </a>
       </div>
