@@ -22,13 +22,15 @@
     "node": ">=24 <25",
     "npm": ">=11"
   },
-  "os": ["linux"],
+  "os": [
+    "linux"
+  ],
   "scripts": {
     "dev": "tsx scripts/dev.ts",
     "dev:demo": "tsx scripts/dev.ts --demo",
     "build": "npm run typecheck && npm run build:web && npm run build:api",
     "build:web": "vite build",
-    "build:api": "esbuild src/server/index.ts src/mcp/server.ts --bundle --platform=node --format=esm --packages=external --jsx=automatic --target=node24 --sourcemap --outdir=dist && node scripts/copy-assets.mjs",
+    "build:api": "esbuild src/server/index.ts src/mcp/server.ts src/mcp/code-mode/sandbox-worker.ts --bundle --platform=node --format=esm --packages=external --jsx=automatic --target=node24 --sourcemap --outdir=dist && node scripts/copy-assets.mjs",
     "start": "node dist/server/index.js",
     "mcp": "node dist/mcp/server.js",
     "demo:reset": "tsx scripts/reset-demo.ts",
@@ -48,6 +50,7 @@
     "@fastify/multipart": "10.1.2",
     "@fastify/rate-limit": "11.2.0",
     "@fastify/static": "10.1.5",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@modelcontextprotocol/client": "2.3.0",
     "@modelcontextprotocol/server": "2.3.0",
     "@modelcontextprotocol/server-legacy": "2.4.0",
@@ -61,6 +64,7 @@
     "fastify": "5.12.8",
     "lucide-react": "1.50.0",
     "proper-lockfile": "4.1.2",
+    "quickjs-emscripten-core": "0.32.0",
     "radix-ui": "1.6.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",

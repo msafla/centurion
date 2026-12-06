@@ -92,6 +92,57 @@ dispatchables par MCP).
 Un appel d'écriture autorisé ne modifie aucune donnée : il crée une proposition
 confirmée dans l'UI CENTURION.
 
+## Code Mode (optionnel)
+
+Avec `CENTURION_MCP_MODE=code`, l'adaptateur n'expose plus un outil MCP par
+opération mais deux outils, sur le modèle du *Code Mode* de Cloudflare :
+
+- `search_api({ query? })` renvoie les déclarations TypeScript des opérations
+  autorisées (`centurion.list_plans(input): Promise<…>`, etc.), filtrées par
+  mots-clés.
+- `execute({ code })` exécute du JavaScript (corps d'une fonction `async`) qui
+  appelle `await centurion.<opération>(input)` et renvoie une valeur JSON.
+  L'agent enchaîne, filtre et agrège dans le code ; seul le résultat final et
+  les `console.log` reviennent à l'hôte.
+
+Exemple de code envoyé à `execute` :
+
+```js
+const { items } = await centurion.list_plans({});
+const trends = await centurion.get_trends({});
+return trends.map((t) => ({ annee: t.year, conformite: t.summary.conformity_rate.value }));
+```
+
+Les opérations disponibles sont exactement celles de la politique persistée
+(tableau ci-dessus) : même validation stricte des entrées, mêmes limites
+adaptateur et backend, même projection des sorties, mêmes propositions à
+approuver pour les écritures. Le mode `tools` (défaut) reste inchangé ; toute
+autre valeur de `CENTURION_MCP_MODE` arrête l'adaptateur au démarrage.
+
+Isolation du code :
+
+- Interpréteur QuickJS compilé en WebAssembly, dans un `worker_thread` dédié et
+  neuf à chaque exécution : ni `require`, ni `process`, ni système de fichiers,
+  ni réseau, ni minuteries. La seule capacité est l'objet `centurion`.
+- Limites par exécution : 15 s (le worker est terminé à l'échéance, la boucle
+  d'événements du serveur n'est jamais bloquée), 32 MiB de mémoire QuickJS,
+  50 appels d'API, 20 000 caractères de code, 16 KiB de journaux, 256 KiB de
+  résultat.
+- Une erreur d'API arrive dans le code comme `CenturionError` portant seulement
+  un code (`not_found`, `invalid_input: get_plan`, `rate_limited`…), jamais un
+  chemin ou une trace serveur.
+- Résultat et journaux sont assainis comme les autres sorties et marqués
+  `trust: untrusted_data`.
+
+Lancement depuis Docker :
+
+```bash
+docker exec -i -e CENTURION_MCP_MODE=code centurion /nodejs/bin/node dist/mcp/server.js
+```
+
+Dans `.mcp.json`, ajouter `"-e", "CENTURION_MCP_MODE=code"` après `"-i"` dans
+`args`.
+
 ## Lancer l'adaptateur depuis un hôte MCP (Claude, Codex…)
 
 L'adaptateur est un serveur **stdio** : l'hôte le lance comme sous-processus.

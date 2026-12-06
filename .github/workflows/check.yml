@@ -71,6 +71,15 @@ jobs:
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"ci","version":"0.0.0"}}}' \
             | timeout 20 docker exec -i centurion /nodejs/bin/node dist/mcp/server.js \
             | grep -q '"result"'
+      - name: MCP Code Mode smoke test
+        run: |
+          {
+            printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"ci","version":"0.0.0"}}}'
+            printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute","arguments":{"code":"return (await centurion.list_plans({})).total;"}}}'
+            sleep 10
+          } | timeout 30 docker exec -i -e CENTURION_MCP_MODE=code centurion /nodejs/bin/node dist/mcp/server.js \
+            | grep -q '\\"status\\":\\"ok\\"'
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:

@@ -67,11 +67,15 @@ afterAll(async () => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-async function connect(mode: 'legacy' | 'modern', dir: string): Promise<Client> {
+async function connect(
+  mode: 'legacy' | 'modern',
+  dir: string,
+  extraEnv: Record<string, string> = {},
+): Promise<Client> {
   const transport = new StdioClientTransport({
     command: tsxBin,
     args: [serverPath],
-    env: { ...process.env, CENTURION_DATA_DIR: dir },
+    env: { ...process.env, CENTURION_DATA_DIR: dir, ...extraEnv },
     stderr: 'pipe',
   });
   const client = new Client(
@@ -149,10 +153,73 @@ async function expectToolError(client: Client, name: string, args: unknown): Pro
   }
 }
 
+describe('MCP stdio Code Mode', () => {
+  it('replaces the tool list with search_api and execute over the same read-only operations', async () => {
+    const client = await connect('modern', dataDir, { CENTURION_MCP_MODE: 'code' });
+    const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
+    expect(names).toEqual(['execute', 'search_api']);
+
+    const search = await client.callTool({ name: 'search_api', arguments: { query: 'plan' } });
+    const declarations = (search.content as { text: string }[])[0]?.text ?? '';
+    expect(declarations).toContain('list_plans(input:');
+    expect(declarations).not.toContain('create_control');
+
+    const run = textOf(
+      await client.callTool({
+        name: 'execute',
+        arguments: {
+          code: `const plans = await centurion.list_plans({});
+                 const plan = await centurion.get_plan({ plan_id: plans.items[0].id });
+                 console.log('total', plans.total);
+                 return { name: plan.name, year: plan.year };`,
+        },
+      }),
+    );
+    expect(run).toMatchObject({
+      status: 'ok',
+      trust: 'untrusted_data',
+      data: { name: 'Plan annuel 2028', year: 2028 },
+      calls: 2,
+      logs: ['total 1'],
+    });
+
+    const refused = textOf(
+      await client.callTool({
+        name: 'execute',
+        arguments: {
+          code: `try { await centurion.get_plan({ plan_id: 'nope', extra: 1 }); } catch (e) { return e.message; }`,
+        },
+      }),
+    );
+    expect(refused.data).toBe('invalid_input: get_plan');
+
+    const noWrite = textOf(
+      await client.callTool({
+        name: 'execute',
+        arguments: { code: 'return typeof centurion.create_control;' },
+      }),
+    );
+    expect(noWrite.data).toBe('undefined');
+
+    const failed = await client.callTool({
+      name: 'execute',
+      arguments: { code: 'throw new Error("boom")' },
+    });
+    expect(failed.isError).toBe(true);
+    expect(textOf(failed)).toMatchObject({
+      status: 'error',
+      error: { code: 'execution_failed', message: 'Error: boom' },
+    });
+    await client.close();
+  }, 60_000);
+});
+
 describe('MCP stdio write tools', () => {
   it('exposes write tools only when the policy enables them and enforces strict inputs', async () => {
     const readOnly = await connect('modern', dataDir);
-    expect((await readOnly.listTools()).tools.some((tool) => tool.name === 'create_control')).toBe(false);
+    expect((await readOnly.listTools()).tools.some((tool) => tool.name === 'create_control')).toBe(
+      false,
+    );
     await readOnly.close();
 
     runtime.db.db

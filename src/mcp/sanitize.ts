@@ -6,12 +6,14 @@ import type { ZodType } from 'zod';
  * host only; canonical data stays untouched in SQLite, UI and exports.
  */
 export function sanitizeText(value: string): string {
-  return value
-    .replace(/[\r\n\t]+/g, ' ')
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberate control-character stripping
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
-    .replace(/\p{Cf}/gu, '')
-    .replace(/[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/gu, '');
+  return (
+    value
+      .replace(/[\r\n\t]+/g, ' ')
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberate control-character stripping
+      .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
+      .replace(/\p{Cf}/gu, '')
+      .replace(/[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/gu, '')
+  );
 }
 
 function walk(value: unknown, path: string, changed: string[]): unknown {
@@ -31,6 +33,12 @@ function walk(value: unknown, path: string, changed: string[]): unknown {
     return result;
   }
   return value;
+}
+
+/** Sanitizes every string of an arbitrary JSON value and lists the changed paths. */
+export function sanitizeValue(input: unknown): { value: unknown; changed: string[] } {
+  const changed: string[] = [];
+  return { value: walk(input, '', changed), changed };
 }
 
 export function projectMcpOutput(
