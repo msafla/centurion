@@ -1,6 +1,6 @@
 {
   "name": "centurion",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Local-first, single-user annual cyber/IT control tracking app with a read-only-by-default MCP adapter",
   "license": "MIT",

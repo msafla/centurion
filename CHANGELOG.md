@@ -6,6 +6,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.1.0] - 2026-12-06
+
 ### Ajouté
 
 - **API versionnée `/api/v1`.** Chaque réponse porte `API-Version: v1`.
@@ -146,4 +148,6 @@ Première version publique.
   téléchargement (`Content-Disposition`), y compris pour des données issues
   d'une sauvegarde restaurée.
 
+[Non publié]: https://github.com/msafla/centurion/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/msafla/centurion/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/msafla/centurion/releases/tag/v1.0.0
