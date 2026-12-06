@@ -100,8 +100,10 @@ icône et son libellé (voir [les états](#lire-les-états-dune-occurrence)).
 
 ### Tendances
 
-Évolution multi-années : un point par exercice (occurrence, réalisation,
-conformité) avec les mêmes filtres, tableau + graphique, et export CSV.
+Évolution multi-années : pour chaque exercice, taux de réalisation et taux de
+conformité côte à côte sur une même échelle de 0 à 100 %. Le survol (ou le
+focus clavier) d'un exercice affiche le détail (fractions exactes, nombre
+d'occurrences). Mêmes filtres que le plan, tableau détaillé et export CSV.
 
 ![Tendances](screenshots/tendances.png)
 

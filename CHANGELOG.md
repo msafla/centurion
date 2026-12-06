@@ -14,6 +14,11 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Captures régénérées ; `scripts/capture-auth-screenshots.mjs`
   (`npm run capture:auth`) capture le mode équipe avec un fournisseur OpenID
   simulé ; `SCALE=2` produit des captures haute définition.
+- Tendances : le graphique compare les taux de réalisation et de conformité
+  de chaque exercice (colonnes groupées, échelle 0–100 %, légende, détail au
+  survol ou au clavier) au lieu du seul volume d'occurrences, qui remplissait
+  toute la largeur quand un seul exercice existait. La capture montre trois
+  exercices, les deux passés étant saisis par l'API.
 - Le sélecteur de plan s'élargit dès 1400 px (libellé tronqué à 1440 px).
 - La documentation précise que la vérification de signature demande cosign 3.
 - Dependabot ne propose plus de version majeure de Node (ligne LTS 24).
