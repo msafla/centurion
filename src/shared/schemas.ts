@@ -304,6 +304,7 @@ export const FilterInputSchema = z
     date_from: CivilDateSchema.optional(),
     date_to: CivilDateSchema.optional(),
     search: optionalText(200).optional(),
+    control_id: z.string().uuid().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

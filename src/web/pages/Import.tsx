@@ -28,11 +28,33 @@ type PreviewResponse = {
 
 const REQUIRED: ImportColumn[] = ['code', 'title', 'description', 'referentiel', 'reference', 'domain', 'frequency_kind'];
 
+/** Pre-fills the mapping when a header matches a column name (case and spaces ignored). */
+export function autoMapping(headers: string[]): Partial<Record<ImportColumn, number>> {
+  const normalized = headers.map((header) => header.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+  const mapping: Partial<Record<ImportColumn, number>> = {};
+  for (const column of IMPORT_COLUMNS) {
+    const index = normalized.indexOf(column);
+    if (index >= 0) mapping[column] = index;
+  }
+  return mapping;
+}
+
+/** Today when the plan is the current year, otherwise the first day of the plan year. */
+function defaultEffectiveDate(year: number | undefined): string {
+  const today = new Date();
+  if (!year || year === today.getFullYear()) {
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${today.getFullYear()}-${month}-${day}`;
+  }
+  return `${year}-01-01`;
+}
+
 export function Import() {
   const { plan, reloadPlans } = usePlan();
   const [upload, setUpload] = useState<UploadResponse | null>(null);
   const [mapping, setMapping] = useState<Partial<Record<ImportColumn, number>>>({});
-  const [effectiveDate, setEffectiveDate] = useState('2028-07-01');
+  const [effectiveDate, setEffectiveDate] = useState(() => defaultEffectiveDate(plan?.year));
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +79,7 @@ export function Import() {
       return;
     }
     setUpload(data);
+    setMapping(autoMapping(data.headers));
   }
 
   async function requestPreview() {

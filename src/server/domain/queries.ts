@@ -64,6 +64,10 @@ export function buildOccurrenceFilter(planId: string, filter: FilterInput): SqlF
     conditions.push('o.occurrence_date <= ?');
     params.push(filter.date_to);
   }
+  if (filter.control_id) {
+    conditions.push('o.control_id = ?');
+    params.push(filter.control_id);
+  }
   if (filter.search) {
     conditions.push(
       "(c.code LIKE ? ESCAPE '\\' OR c.title LIKE ? ESCAPE '\\' OR c.description LIKE ? ESCAPE '\\')",

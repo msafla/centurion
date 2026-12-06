@@ -16,10 +16,9 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    headers['X-Centurion-Request'] = '1';
-  }
+  // Every mutation (DELETE included, which has no body) must carry the header.
+  if (method !== 'GET') headers['X-Centurion-Request'] = '1';
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(path, {
     method,
     headers,

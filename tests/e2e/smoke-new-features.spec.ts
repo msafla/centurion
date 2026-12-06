@@ -40,8 +40,8 @@ test('smoke nouvelles fonctionnalités', async ({ page }) => {
   await page.getByRole('link', { name: 'Plan annuel' }).click();
   await page.getByRole('link', { name: /SMOKE —/ }).first().click();
   await expect(page.getByRole('heading', { name: /SMOKE —/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Définition' }).click();
-  await expect(page.getByText('Clauses')).toBeVisible();
+  await page.getByRole('button', { name: 'Définition', exact: true }).click();
+  await expect(page.getByText('Clauses', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Réalisations' }).click();
   const fileInput = page.locator('input[type="file"]').first();

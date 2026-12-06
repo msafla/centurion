@@ -15,6 +15,26 @@ versions : [SemVer](https://semver.org/lang/fr/).
   permissions, validations, limites et approbations que le mode par outils,
   qui reste le défaut.
 
+### Corrigé
+
+- Suppression d'un justificatif depuis l'interface : la requête `DELETE`
+  partait sans `X-Centurion-Request` et était refusée (`403`).
+- Fiche contrôle : les réalisations venaient des 100 premières occurrences du
+  plan ; au-delà, certaines manquaient. Nouveau filtre `control_id` sur
+  `GET /api/plans/:planId/occurrences`, parcouru page par page.
+- Fiche contrôle : une erreur remplaçait toute la page ; elle s'affiche
+  désormais en bandeau.
+- Import : colonnes pré-associées quand l'en-tête porte le nom attendu ; date
+  d'effet par défaut calée sur l'année du plan (elle était figée à 2028-07-01).
+
+### Ajouté (interface)
+
+- Fiche contrôle : modifier la définition, dupliquer sous un nouveau code,
+  créer une clause (les clauses n'étaient créables que par l'API).
+- Confirmation avant la restauration d'une sauvegarde.
+- Test E2E `full-tour` : chaque fonction de l'interface est exercée et son
+  effet vérifié par l'API.
+
 ### Interface
 
 - En-tête collant en verre dépoli, navigation sur une ligne, lien d'évitement

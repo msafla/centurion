@@ -168,8 +168,15 @@ export function Settings() {
                 <td className="px-2 py-1 text-right">
                   <Button
                     variant="outline"
-                    onClick={() =>
-                      run(async () => {
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          `Restaurer la sauvegarde du ${backup.created_at} ? Les données actuelles seront remplacées (une sauvegarde « pre_restore » est créée avant).`,
+                        )
+                      ) {
+                        return;
+                      }
+                      void run(async () => {
                         const preview = await api.post<{ id: string }>(
                           `/api/backups/${backup.id}/restore-preview`,
                           {},
@@ -179,8 +186,8 @@ export function Settings() {
                         });
                         await reloadPlans();
                         await loadBackups();
-                      }, 'Restauration effectuée.')
-                    }
+                      }, 'Restauration effectuée.');
+                    }}
                   >
                     Restaurer
                   </Button>

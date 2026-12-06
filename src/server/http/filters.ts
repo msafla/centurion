@@ -28,6 +28,7 @@ export const OccurrenceQuerySchema = z
     date_from: CivilDateSchema.optional(),
     date_to: CivilDateSchema.optional(),
     search: normalized(200).optional(),
+    control_id: z.string().uuid().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -50,5 +51,6 @@ export function toFilter(query: OccurrenceQuery): FilterInput {
     date_from: query.date_from,
     date_to: query.date_to,
     search: query.search,
+    control_id: query.control_id,
   };
 }

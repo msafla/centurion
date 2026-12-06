@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { AuditDto, ControlDto, OccurrenceDto, Page } from '../../shared/schemas';
+import { DuplicateControlDialog, EditControlDialog } from '../components/ControlActions';
 import { SchedulePreview } from '../components/SchedulePreview';
 import { StateBadge } from '../components/StateBadge';
 import { ApiClientError, api } from '../lib/api';
@@ -29,9 +30,24 @@ type EvidenceDto = {
   created_at: string;
 };
 
+/** All occurrences of one control, across pages (a control can exceed one page). */
+async function allOccurrences(planId: string, controlId: string): Promise<OccurrenceDto[]> {
+  const items: OccurrenceDto[] = [];
+  for (let page = 1; ; page += 1) {
+    const result = await api.get<Page<OccurrenceDto>>(`/api/plans/${planId}/occurrences`, {
+      control_id: controlId,
+      page,
+      page_size: 100,
+    });
+    items.push(...result.items);
+    if (items.length >= result.total || result.items.length === 0) return items;
+  }
+}
+
 export function ControlDetail() {
   const { controlId } = useParams<{ controlId: string }>();
-  const { plan, labelOf } = usePlan();
+  const { plan, labelOf, referentials } = usePlan();
+  const navigate = useNavigate();
   const [control, setControl] = useState<ControlDto | null>(null);
   const [occurrences, setOccurrences] = useState<OccurrenceDto[]>([]);
   const [history, setHistory] = useState<AuditDto[]>([]);
@@ -41,19 +57,21 @@ export function ControlDetail() {
   const [tab, setTab] = useState<Tab>('definition');
   const [effectiveDate, setEffectiveDate] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [clauseCode, setClauseCode] = useState('');
+  const [clauseTitle, setClauseTitle] = useState('');
+  const [clauseReferential, setClauseReferential] = useState('');
 
   const load = useCallback(async () => {
     if (!plan || !controlId) return;
     try {
-      const [controlData, occurrencePage, auditPage, clauses] = await Promise.all([
+      const [controlData, filteredOccurrences, auditPage, clauses] = await Promise.all([
         api.get<ControlDto>(`/api/plans/${plan.id}/controls/${controlId}`),
-        api.get<Page<OccurrenceDto>>(`/api/plans/${plan.id}/occurrences`, { page_size: 100 }),
+        allOccurrences(plan.id, controlId),
         api.get<Page<AuditDto>>(`/api/plans/${plan.id}/controls/${controlId}/audit-events`, {
           page_size: 50,
         }),
         api.get<ClauseDtoLocal[]>('/api/clauses'),
       ]);
-      const filteredOccurrences = occurrencePage.items.filter((item) => item.control_id === controlId);
       setControl(controlData);
       setOccurrences(filteredOccurrences);
       setHistory(auditPage.items);
@@ -78,7 +96,7 @@ export function ControlDetail() {
   }, [load]);
 
   if (!plan) return <p className="text-[var(--color-text-secondary)]">Aucun plan disponible.</p>;
-  if (error) return <p className="text-sm text-red-700" role="alert">{error}</p>;
+  if (error && !control) return <p className="text-sm text-red-700" role="alert">{error}</p>;
   if (!control) return <p className="text-[var(--color-text-secondary)]">Chargement…</p>;
 
   async function archive() {
@@ -122,6 +140,23 @@ export function ControlDetail() {
     await load();
   }
 
+  async function createClause() {
+    setError(null);
+    try {
+      await api.post('/api/clauses', {
+        code: clauseCode,
+        title: clauseTitle,
+        ...(clauseReferential ? { referential_slug: clauseReferential } : {}),
+      });
+      setClauseCode('');
+      setClauseTitle('');
+      await load();
+    } catch (cause) {
+      if (cause instanceof ApiClientError) setError(`${cause.code} — ${cause.message}`);
+      else setError(String(cause));
+    }
+  }
+
   async function saveClauses() {
     if (!plan || !control) return;
     setError(null);
@@ -140,10 +175,28 @@ export function ControlDetail() {
         {control.status === 'archived' ? (
           <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">Archivé</span>
         ) : null}
-        <Link to="/plan" className="ml-auto text-sm text-[var(--color-brand-primary)] hover:underline">
-          Retour au plan
-        </Link>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {control.status === 'active' ? (
+            <>
+              <EditControlDialog planId={plan.id} control={control} onSaved={() => void load()} />
+              <DuplicateControlDialog
+                planId={plan.id}
+                control={control}
+                onDuplicated={(created) => navigate(`/control/${created.id}`)}
+              />
+            </>
+          ) : null}
+          <Link to="/plan" className="text-sm text-[var(--color-brand-primary)] hover:underline">
+            Retour au plan
+          </Link>
+        </div>
       </div>
+
+      {error ? (
+        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {control.automation_github_url ? (
         <a
@@ -237,6 +290,45 @@ export function ControlDetail() {
                   </Button>
                 </div>
               ) : null}
+              <div className="flex flex-wrap items-end gap-2 rounded-md border border-dashed border-[var(--color-border-brand)] p-2">
+                <div>
+                  <label htmlFor="clause-code" className="text-xs text-[var(--color-text-secondary)]">
+                    Code de la clause
+                  </label>
+                  <Input id="clause-code" value={clauseCode} onChange={(event) => setClauseCode(event.target.value)} />
+                </div>
+                <div className="min-w-48 flex-1">
+                  <label htmlFor="clause-title" className="text-xs text-[var(--color-text-secondary)]">
+                    Intitulé de la clause
+                  </label>
+                  <Input id="clause-title" value={clauseTitle} onChange={(event) => setClauseTitle(event.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="clause-referential" className="text-xs text-[var(--color-text-secondary)]">
+                    Référentiel de la clause
+                  </label>
+                  <select
+                    id="clause-referential"
+                    className="block h-9 rounded-md border border-[var(--color-border-brand)] bg-white px-2 text-sm"
+                    value={clauseReferential}
+                    onChange={(event) => setClauseReferential(event.target.value)}
+                  >
+                    <option value="">Aucun</option>
+                    {referentials.map((entry) => (
+                      <option key={entry.slug} value={entry.slug}>
+                        {entry.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={clauseCode.trim() === '' || clauseTitle.trim() === ''}
+                  onClick={() => void createClause()}
+                >
+                  Ajouter la clause
+                </Button>
+              </div>
             </dd>
           </div>
         </dl>
