@@ -15,8 +15,21 @@ versions : [SemVer](https://semver.org/lang/fr/).
   permissions, validations, limites et approbations que le mode par outils,
   qui reste le défaut.
 
+### Interface
+
+- En-tête collant en verre dépoli, navigation sur une ligne, lien d'évitement
+  et focus visible.
+- Bandeau violet de synthèse avec les trois taux en cartes de verre et jauges.
+- Titres de colonnes collants sur le plan annuel ; fonds de dialogue floutés.
+- États d'occurrence avec icône et couleur sémantique : « Non conforme »
+  apparaissait en vert, il est désormais rouge.
+- Replis pour transparence réduite, contraste renforcé, couleurs forcées et
+  navigateurs sans `backdrop-filter`.
+
 ### Documentation
 
+- Notice enrichie (interface en détail, lecture des états, accessibilité) et
+  captures régénérées, dont défilement, dialogue et mobile.
 - README général réécrit pour présenter le projet ; nouveau guide de
   maintenance (`docs/MAINTENANCE.md`) ; `docs/API.md` devient une notice
   d'utilisation (en-têtes, parcours curl vérifié, pagination, filtres,

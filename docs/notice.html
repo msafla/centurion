@@ -125,6 +125,7 @@
     <nav aria-label="Sections de la notice">
       <a href="#install">Installation</a>
       <a href="#ecrans">Écrans</a>
+      <a href="#interface">Interface</a>
       <a href="#workflows">Workflows</a>
       <a href="#mcp">MCP</a>
       <a href="#securite">Sécurité</a>
@@ -151,7 +152,7 @@
     </div>
     <figure>
       <img src="screenshots/synthese.png" alt="Écran de synthèse du plan annuel 2028" />
-      <figcaption><span class="tag">Synthèse</span><span>Compteurs, taux et prochaines occurrences — capture réelle sur la démo.</span></figcaption>
+      <figcaption><span class="tag">Synthèse</span><span>Bandeau des trois taux avec jauges, compteurs et prochaines occurrences — capture réelle sur la démo.</span></figcaption>
     </figure>
   </div>
 
@@ -228,6 +229,46 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
       <img src="screenshots/parametres.png" alt="Page Paramètres" />
       <figcaption><span class="tag">Paramètres</span><span>Sauvegardes, permissions MCP, approbations.</span></figcaption>
     </figure>
+
+    <h3 id="interface">Interface en détail</h3>
+    <p><strong>Navigation toujours visible.</strong> L'en-tête en verre dépoli reste fixé en haut de l'écran et laisse deviner, flouté, le contenu qui défile dessous. Sur le plan annuel, la ligne de titres du tableau reste aussi visible.</p>
+    <figure>
+      <img src="screenshots/plan-annuel-defilement.png" alt="Plan annuel en cours de défilement, en-tête et titres de colonnes fixes" />
+      <figcaption><span class="tag">Défilement</span><span>En-tête et titres de colonnes restent visibles.</span></figcaption>
+    </figure>
+    <p><strong>Fenêtres de saisie.</strong> La page passe au second plan, floutée et assombrie. <code>Échap</code> ou <strong>Annuler</strong> referment sans enregistrer.</p>
+    <figure>
+      <img src="screenshots/dialogue.png" alt="Fenêtre de création d'un contrôle au-dessus du plan annuel flouté" />
+      <figcaption><span class="tag">Dialogue</span><span>Création d'un contrôle.</span></figcaption>
+    </figure>
+    <p><strong>Sur mobile.</strong> Le bandeau empile les indicateurs, la navigation défile horizontalement, les tableaux larges défilent dans leur propre zone.</p>
+    <figure style="max-width: 390px">
+      <img src="screenshots/mobile-synthese.png" alt="Synthèse sur un écran de téléphone" />
+      <figcaption><span class="tag">Mobile</span><span>Synthèse sur 390 px.</span></figcaption>
+    </figure>
+
+    <h3>Lire les états d'une occurrence</h3>
+    <p>La couleur n'est jamais le seul indice : chaque état porte une icône et un libellé.</p>
+    <table>
+      <thead><tr><th>État</th><th>Icône</th><th>Couleur</th><th>Signification</th></tr></thead>
+      <tbody>
+        <tr><td>À renseigner</td><td>cercle pointillé</td><td>neutre</td><td>Rien n'est encore saisi</td></tr>
+        <tr><td>Conforme</td><td>cercle coché</td><td>vert</td><td>Réalisé et conforme</td></tr>
+        <tr><td>Partiellement conforme</td><td>triangle d'alerte</td><td>ambre</td><td>Réalisé, écarts mineurs</td></tr>
+        <tr><td>Non conforme</td><td>cercle barré</td><td>rouge</td><td>Réalisé, écarts à traiter</td></tr>
+        <tr><td>Non applicable</td><td>cercle moins</td><td>gris</td><td>Sans objet sur la période</td></tr>
+        <tr><td>Non réalisé</td><td>cercle barré</td><td>ambre</td><td>Le contrôle n'a pas été fait</td></tr>
+        <tr><td>Supplantée</td><td>historique</td><td>gris</td><td>Remplacée après un changement de planning</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Accessibilité</h3>
+    <ul>
+      <li><strong>Clavier</strong> : le premier <code>Tab</code> fait apparaître <strong>Aller au contenu</strong> ; le focus est signalé par un contour violet.</li>
+      <li><strong>Transparence réduite</strong> : les effets de verre et de flou deviennent des surfaces pleines.</li>
+      <li><strong>Contraste renforcé</strong> : dégradés retirés, bordures renforcées ; mode « couleurs forcées » de Windows respecté.</li>
+      <li><strong>Mouvement réduit</strong> : animations et défilement doux désactivés.</li>
+    </ul>
   </section>
 
   <section id="workflows">

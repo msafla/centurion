@@ -67,6 +67,34 @@ libellés de réussite sur fond blanc utilisent un vert plus sombre.
 - Sur mobile, les actions et fiches restent utilisables ; un tableau large défile
   dans sa propre zone avec des indications visibles.
 
+## Verre dépoli et accessibilité (décembre 2026)
+
+Le verre dépoli (*glassmorphism*) est réservé aux couches qui flottent
+au-dessus du contenu, sur un fond que l'application maîtrise, comme le
+recommande Nielsen Norman Group : en-tête collant, bandeau violet de la
+synthèse, titres de colonnes collants du plan annuel, fond des dialogues. Les
+surfaces de données (tableaux, fiches, formulaires) restent pleines.
+
+| Classe (`src/web/styles.css`) | Usage | Réglage |
+| --- | --- | --- |
+| `.app-backdrop` | Fond de l'application | `surface-soft` et deux halos violets très légers |
+| `.glass` | En-tête collant | Blanc 72 %, flou 18 px, saturation 1,6 |
+| `.hero-band` | Bandeau de synthèse | Dégradé `brand-deep` vers `brand-primary`, halo vert |
+| `.glass-dark` | Indicateurs sur le bandeau | Blanc 10 %, filet blanc 22 %, flou 12 px ; texte blanc |
+| Fond de dialogue | Dialogues Radix | Encre 42 %, flou 6 px |
+
+Règles :
+
+- Opacité élevée et flou fort : le texte garde un contraste d'au moins 4,5:1
+  sur le fond le plus chargé, et le blanc sur le bandeau violet dépasse 7:1.
+- Replis obligatoires : `@supports` sans `backdrop-filter`,
+  `prefers-reduced-transparency: reduce` (surfaces pleines),
+  `prefers-contrast: more` (dégradés retirés, bordures noires),
+  `forced-colors: active` (couleurs système).
+- États métier : couleur, icône lucide et libellé, jamais la couleur seule.
+- Lien d'évitement « Aller au contenu » et contour de focus visible sur la
+  navigation.
+
 ## Livrables visuels attendus
 
 Une maquette de l'écran principal et de la matrice précède l'implémentation.

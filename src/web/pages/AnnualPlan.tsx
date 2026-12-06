@@ -180,19 +180,16 @@ export function AnnualPlan() {
       {view === 'months' ? (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {MONTHS.map((label, index) => (
-            <div
-              key={label}
-              className="panel p-3 text-center"
-            >
+            <div key={label} className="panel p-3 text-center">
               <p className="text-xs text-[var(--color-text-secondary)]">{label}</p>
               <p className="text-xl tabular-nums">{monthCounts[index] ?? 0}</p>
             </div>
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto panel">
+        <div className="panel overflow-auto lg:max-h-[calc(100vh-11rem)]">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="text-left text-xs text-[var(--color-text-secondary)]">
+            <thead className="text-left text-xs text-[var(--color-text-secondary)] [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-white/85 [&_th]:shadow-[0_1px_0_var(--color-border-brand)] [&_th]:backdrop-blur-md">
               <tr>
                 <th className="px-3 py-2">Référentiel</th>
                 <th className="px-3 py-2">Référence</th>
@@ -209,7 +206,7 @@ export function AnnualPlan() {
               {(rows?.items ?? []).map((occurrence) => (
                 <tr key={occurrence.id} className="border-t border-[var(--color-border-brand)]">
                   <td className="px-3 py-2">
-                    {occurrence.control.referentials.map(labelOf).join(" + ")}
+                    {occurrence.control.referentials.map(labelOf).join(' + ')}
                   </td>
                   <td className="px-3 py-2">{occurrence.control.reference}</td>
                   <td className="px-3 py-2">
@@ -224,10 +221,13 @@ export function AnnualPlan() {
                     {occurrence.control.description}
                   </td>
                   <td className="px-3 py-2">
-                    {FREQUENCY_LABELS[occurrence.control.schedule.kind] ?? occurrence.control.schedule.kind}
+                    {FREQUENCY_LABELS[occurrence.control.schedule.kind] ??
+                      occurrence.control.schedule.kind}
                   </td>
                   <td className="px-3 py-2">{occurrence.control.automated ? 'Oui' : 'Non'}</td>
-                  <td className="px-3 py-2 tabular-nums">{formatDate(occurrence.occurrence_date)}</td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatDate(occurrence.occurrence_date)}
+                  </td>
                   <td className="px-3 py-2">
                     {occurrence.realization ? (occurrence.realization.fait ? 'Oui' : 'Non') : '—'}
                   </td>

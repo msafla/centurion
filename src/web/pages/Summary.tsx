@@ -5,6 +5,30 @@ import { formatDate, formatPercent } from '../lib/format';
 import { usePlan } from '../lib/plan-context';
 import { MetricCard } from '../components/MetricCard';
 
+type Rate = { numerator: number; denominator: number; value: number | null };
+
+/** Indicateur en verre sur le bandeau violet : valeur, fraction et jauge. */
+function RateCard({ label, rate }: { label: string; rate: Rate }) {
+  const percent = rate.value === null ? 0 : Math.round(rate.value * 1000) / 10;
+  return (
+    <div className="glass-dark rounded-lg p-4">
+      <p className="text-sm text-white/85">{label}</p>
+      <p className="mt-1 text-3xl font-light tabular-nums">
+        {formatPercent(rate.value)}
+        <span className="ml-2 text-base text-white/80">
+          ({rate.numerator}/{rate.denominator})
+        </span>
+      </p>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-[var(--color-brand-accent)]"
+          style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 type Summary = {
   counts: {
     total: number;
@@ -50,33 +74,31 @@ export function Summary() {
   }, [plan]);
 
   if (!plan) return <p className="text-[var(--color-text-secondary)]">Aucun plan disponible.</p>;
-  if (error) return <p className="text-sm text-red-700" role="alert">{error}</p>;
+  if (error)
+    return (
+      <p className="text-sm text-red-700" role="alert">
+        {error}
+      </p>
+    );
   if (!summary) return <p className="text-[var(--color-text-secondary)]">Chargement…</p>;
 
   return (
     <section className="space-y-6">
-      <h1 className="text-4xl font-semibold tracking-[-0.05em]">Synthèse — {plan.name}</h1>
+      <div className="hero-band overflow-hidden rounded-xl p-6 shadow-[0_32px_80px_-48px_rgba(54,0,88,0.8)] md:p-8">
+        <p className="text-sm text-white/80">Plan {plan.year}</p>
+        <h1 className="mt-1 text-4xl font-light tracking-[-0.04em]">Synthèse — {plan.name}</h1>
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <RateCard label="Taux de réalisation" rate={summary.realization_rate} />
+          <RateCard label="Taux de conformité" rate={summary.conformity_rate} />
+          <RateCard label="Automatisation (contrôles actifs)" rate={summary.automation_rate} />
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <MetricCard label="Total" value={String(summary.counts.total)} />
         <MetricCard label="À renseigner" value={String(summary.counts.open)} />
         <MetricCard label="Réalisés" value={String(summary.counts.fait_true)} />
         <MetricCard label="Non réalisés" value={String(summary.counts.fait_false)} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <MetricCard
-          label="Taux de réalisation"
-          value={`${formatPercent(summary.realization_rate.value)} (${summary.realization_rate.numerator}/${summary.realization_rate.denominator})`}
-        />
-        <MetricCard
-          label="Taux de conformité"
-          value={`${formatPercent(summary.conformity_rate.value)} (${summary.conformity_rate.numerator}/${summary.conformity_rate.denominator})`}
-        />
-        <MetricCard
-          label="Automatisation (contrôles actifs)"
-          value={`${formatPercent(summary.automation_rate.value)} (${summary.automation_rate.numerator}/${summary.automation_rate.denominator})`}
-        />
       </div>
 
       <div className="panel">
@@ -101,10 +123,12 @@ export function Summary() {
             ) : (
               next.map((occurrence) => (
                 <tr key={occurrence.id} className="border-t border-[var(--color-border-brand)]">
-                  <td className="px-4 py-2 tabular-nums">{formatDate(occurrence.occurrence_date)}</td>
+                  <td className="px-4 py-2 tabular-nums">
+                    {formatDate(occurrence.occurrence_date)}
+                  </td>
                   <td className="px-4 py-2 font-medium">{occurrence.control.code}</td>
                   <td className="px-4 py-2">
-                    {occurrence.control.referentials.map(labelOf).join(" + ")}
+                    {occurrence.control.referentials.map(labelOf).join(' + ')}
                   </td>
                 </tr>
               ))

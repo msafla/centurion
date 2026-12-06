@@ -50,13 +50,16 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
 ## 2. Tour des écrans
 
 La barre de navigation en haut donne accès à toutes les pages ; le sélecteur à
-droite choisit le plan annuel actif.
+droite choisit le plan annuel actif. Elle reste visible en haut de l'écran
+pendant le défilement (voir [l'interface en détail](#interface-en-détail)).
 
 ### Synthèse
 
-Vue d'ensemble du plan sélectionné : compteurs (total, à renseigner, réalisés,
-non réalisés), taux de réalisation / conformité / automatisation, et prochaines
-occurrences à traiter.
+Vue d'ensemble du plan sélectionné. Le bandeau violet regroupe les trois taux
+clés (réalisation, conformité, automatisation) : chacun affiche le pourcentage,
+la fraction exacte (par exemple `6/22`) et une jauge verte proportionnelle.
+Dessous : compteurs (total, à renseigner, réalisés, non réalisés) et
+prochaines occurrences à traiter.
 
 ![Synthèse](screenshots/synthese.png)
 
@@ -71,7 +74,8 @@ plafonnés à 50, contrôles archivés inclus.
 
 Tableau des occurrences de l'année avec filtres (texte, référentiel, état),
 pagination, et vue « Douze mois ». Le bouton **Nouveau contrôle** ouvre la
-fiche de création.
+fiche de création. Dans la colonne *Conformité*, chaque état a sa couleur, son
+icône et son libellé (voir [les états](#lire-les-états-dune-occurrence)).
 
 ![Plan annuel](screenshots/plan-annuel.png)
 
@@ -124,6 +128,56 @@ restaurer avec aperçu), **permissions MCP** et approbations des écritures
 proposées par un assistant IA.
 
 ![Paramètres](screenshots/parametres.png)
+
+### Interface en détail
+
+**Navigation toujours visible.** L'en-tête est en verre dépoli : il reste fixé en
+haut de l'écran et laisse deviner, flouté, le contenu qui défile dessous. Sur le
+plan annuel, la ligne de titres du tableau reste aussi visible : on sait toujours
+à quelle colonne correspond une valeur, même en bas de l'année.
+
+![Plan annuel en cours de défilement : en-tête et titres de colonnes fixes](screenshots/plan-annuel-defilement.png)
+
+**Fenêtres de saisie.** Création d'un contrôle, réalisation, aperçu de planning :
+la fenêtre s'ouvre au-dessus de la page, qui passe au second plan, floutée et
+assombrie. `Échap` ou **Annuler** referment la fenêtre sans rien enregistrer.
+
+![Fenêtre de création d'un contrôle](screenshots/dialogue.png)
+
+**Sur mobile.** Les pages s'adaptent à un écran étroit : le bandeau de synthèse
+empile les indicateurs, la navigation défile horizontalement sous le logo, et
+les tableaux larges défilent dans leur propre zone.
+
+![Synthèse sur un écran de téléphone](screenshots/mobile-synthese.png)
+
+#### Lire les états d'une occurrence
+
+La couleur n'est jamais le seul indice : chaque état porte aussi une icône et un
+libellé, lisibles en impression noir et blanc ou par un lecteur d'écran.
+
+| État | Icône | Couleur | Signification |
+| --- | --- | --- | --- |
+| À renseigner | cercle pointillé | neutre | Occurrence ouverte, rien n'est encore saisi |
+| Conforme | cercle coché | vert | Réalisé et conforme |
+| Partiellement conforme | triangle d'alerte | ambre | Réalisé, écarts mineurs |
+| Non conforme | cercle barré | rouge | Réalisé, écarts à traiter |
+| Non applicable | cercle moins | gris | Réalisé, contrôle sans objet sur la période |
+| Non réalisé | cercle barré | ambre | Le contrôle n'a pas été fait |
+| Supplantée | historique | gris | Remplacée après un changement de planning |
+
+#### Accessibilité
+
+- **Clavier** : `Tab` parcourt les liens et les champs ; le premier `Tab` fait
+  apparaître le lien **Aller au contenu**, qui saute la navigation. Le focus est
+  toujours signalé par un contour violet.
+- **Transparence réduite** : si le système demande de réduire la transparence
+  (macOS, iOS, Windows), les effets de verre et de flou sont remplacés par des
+  surfaces pleines.
+- **Contraste renforcé** : avec l'option de contraste élevé du système, les
+  dégradés disparaissent et les bordures sont renforcées ; le mode
+  « couleurs forcées » de Windows est respecté.
+- **Mouvement réduit** : les animations et le défilement doux sont désactivés si
+  le système le demande.
 
 ---
 

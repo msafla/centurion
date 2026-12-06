@@ -73,24 +73,30 @@ export function App() {
   return (
     <PlanContext.Provider value={value}>
       <BrowserRouter>
-        <div className="min-h-full bg-[var(--color-surface-soft)] text-[var(--color-ink)]">
-          <header className="border-b border-[var(--color-border-brand)] bg-white">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-6 py-3">
-              <div className="flex items-center gap-2.5 text-[var(--color-brand-primary)]">
+        <div className="app-backdrop min-h-full text-[var(--color-ink)]">
+          <a href="#contenu" className="skip-link">
+            Aller au contenu
+          </a>
+          <header className="glass sticky top-0 z-40 border-b">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3 lg:flex-nowrap">
+              <div className="flex shrink-0 items-center gap-2.5 text-[var(--color-brand-primary)]">
                 <BrandMark className="h-7.5 w-7.5" />
                 <span className="text-lg font-semibold tracking-tight">CENTURION</span>
               </div>
-              <nav aria-label="Navigation principale" className="flex flex-wrap gap-1 text-sm">
+              <nav
+                aria-label="Navigation principale"
+                className="-mx-1 flex min-w-0 gap-0.5 overflow-x-auto px-1 py-1 text-sm max-lg:order-last max-lg:w-full"
+              >
                 {NAV.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
                     end={item.to === '/'}
                     className={({ isActive }) =>
-                      `rounded-full px-3 py-1.5 transition-colors ${
+                      `shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${
                         isActive
                           ? 'bg-[var(--color-brand-primary)] text-white'
-                          : 'text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)]'
+                          : 'text-[var(--color-text-secondary)] hover:bg-[rgb(69_29_199/0.08)] hover:text-[var(--color-brand-primary)]'
                       }`
                     }
                   >
@@ -98,11 +104,11 @@ export function App() {
                   </NavLink>
                 ))}
               </nav>
-              <label className="flex w-full flex-wrap items-center gap-2 text-sm text-[var(--color-text-secondary)] sm:ml-auto sm:w-auto sm:flex-nowrap">
-                Plan
+              <label className="ml-auto flex shrink-0 items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                <span className="sr-only">Plan</span>
                 <select
                   aria-label="Choix du plan"
-                  className="rounded-md border border-[var(--color-border-brand)] bg-white px-2 py-1 text-sm"
+                  className="max-w-44 rounded-full border border-[var(--color-border-brand)] bg-white/80 px-3 py-1.5 text-sm text-[var(--color-ink)]"
                   value={plan?.id ?? ''}
                   onChange={(event) => setSelectedId(event.target.value)}
                 >
@@ -123,7 +129,7 @@ export function App() {
             </p>
           ) : null}
 
-          <main className="mx-auto max-w-7xl px-6 py-8">
+          <main id="contenu" tabIndex={-1} className="mx-auto max-w-7xl px-6 py-8 outline-none">
             <Routes>
               <Route path="/" element={<Summary />} />
               <Route path="/search" element={<Search />} />
