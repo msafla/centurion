@@ -28,5 +28,8 @@ Reporting* de GitHub : onglet **Security** du dépôt `msafla/centurion`, puis
 - Aucun chiffrement applicatif, aucune inviolabilité de l'audit.
 - Les justificatifs sont bornés et typés, mais ne sont pas scannés par
   antivirus.
-- MCP stdio uniquement (pas de transport réseau) ; les données renvoyées à un
-  host IA peuvent être transmises par ce host à son fournisseur.
+- MCP stdio uniquement (pas de transport réseau) ; la route interne du MCP
+  n'accepte que la boucle locale. Les données renvoyées à un host IA peuvent
+  être transmises par ce host à son fournisseur.
+- Approbation des propositions MCP et permissions MCP : session navigateur
+  obligatoire, jamais par jeton d'API.

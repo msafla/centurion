@@ -304,8 +304,9 @@ l'action vient d'un script.
 
 ## 5. Connecter un assistant IA (MCP)
 
-CENTURION expose un serveur **MCP en stdio**, agnostique de l'hôte (OpenCode,
-Codex, VS Code, Claude Desktop…) :
+Tout ce que fait l'interface se fait aussi depuis un assistant IA (Claude Code,
+Claude Desktop, Codex, Mistral Vibe, OpenCode, VS Code…) par le serveur **MCP
+en stdio** de CENTURION :
 
 1. Démarrez le backend : `docker compose up -d`
 2. Dans la configuration MCP de votre hôte (ex. `.mcp.json`) :
@@ -325,18 +326,27 @@ Codex, VS Code, Claude Desktop…) :
 En développement (hors Docker, Linux + Node 24), le lanceur
 `scripts/mcp-stdio.sh` reste disponible (voir [`docs/MCP.md`](MCP.md)).
 
-**Lecture seule par défaut — 10 outils** : `list_plans`, `get_plan`,
-`list_controls`, `get_control`, `list_occurrences`, `get_summary`, `get_trends`,
-`list_clauses`, `export_controls_csv`, `generate_report_pdf`.
+`docker compose up -d` démarre l'application ; le serveur MCP, lui, est lancé
+**à la demande** par votre assistant (`docker exec -i centurion …`) et
+s'arrête avec sa session. Rien d'autre à démarrer.
 
-Les **écritures** (`create_control`, `update_control_metadata`, `set_occurrence`)
-sont désactivées par défaut. On les active par permission dans
-Paramètres → Permissions MCP ; chaque appel d'écriture ne crée qu'une
-proposition, et aucune donnée n'est modifiée avant une approbation explicite
-dans l'UI (Paramètres → Approbations MCP).
+Le serveur fonctionne en **Code Mode**, par défaut et sans alternative : l'assistant reçoit deux outils,
+`search_api` (la liste des opérations, décrites en TypeScript) et `execute`
+(un script isolé qui enchaîne les appels). Les **28 opérations** couvrent les
+lectures (plans, contrôles, occurrences, synthèse, tendances, rapport,
+historique, recherche, clauses, référentiels, justificatifs), les exports CSV
+et PDF, et les écritures (plans, contrôles, planning, archivage, clauses,
+réalisations).
 
-Voir [`docs/MCP.md`](MCP.md) pour les détails (jeton runtime, limites, frontière
-de confiance). Attention : les données renvoyées à l'hôte IA peuvent être
+Par défaut, l'assistant peut lire et exporter ; les **écritures** sont
+désactivées. On les active par famille dans Paramètres → Permissions MCP.
+Chaque écriture ne crée qu'une **proposition** avec son diff : aucune donnée
+n'est modifiée avant une approbation explicite dans Paramètres → Approbations
+MCP. L'administration (comptes, jetons, sauvegardes, permissions, approbations)
+n'est jamais accessible par MCP.
+
+Voir [`docs/MCP.md`](MCP.md) pour le tutoriel pas à pas (Claude, Codex, Vibe),
+la liste des opérations et les limites. Attention : les données renvoyées à l'hôte IA peuvent être
 transmises par cet hôte à son fournisseur de modèle.
 
 ---

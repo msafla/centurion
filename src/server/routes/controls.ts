@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
-  CivilDateSchema,
-  CodeSchema,
+  ArchiveControlInputSchema as ArchiveSchema,
   CreateControlInputSchema,
+  DuplicateControlInputSchema as DuplicateSchema,
   PageInputSchema,
   ReferentialSlugSchema,
-  ScheduleSchema,
+  ScheduleChangeInputSchema as ScheduleChangeSchema,
   UpdateMetadataInputSchema,
 } from '../../shared/schemas';
 import { listAuditEvents } from '../db/audit';
@@ -20,10 +20,7 @@ import {
   listControls,
   updateControlMetadata,
 } from '../domain/controls';
-import {
-  applySchedulePreview,
-  createSchedulePreview,
-} from '../domain/schedule-preview';
+import { applySchedulePreview, createSchedulePreview } from '../domain/schedule-preview';
 import { parseInput } from '../http/errors';
 import type { Runtime } from '../runtime';
 
@@ -47,24 +44,7 @@ const ControlListQuerySchema = z
   })
   .strict();
 
-const DuplicateSchema = z.object({ new_code: CodeSchema }).strict();
-
-const ScheduleChangeSchema = z
-  .object({
-    schedule: ScheduleSchema,
-    active_from: CivilDateSchema.nullable(),
-    active_to: CivilDateSchema.nullable(),
-    effective_date: CivilDateSchema,
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    if (value.active_from && value.active_to && value.active_from > value.active_to) {
-      ctx.addIssue({ code: 'custom', message: 'active_window_inverted', path: ['active_to'] });
-    }
-  });
-
 const ApplySchema = z.object({ preview_id: z.string().uuid() }).strict();
-const ArchiveSchema = z.object({ effective_date: CivilDateSchema }).strict();
 const UpdatePatchSchema = UpdateMetadataInputSchema.refine(
   (value) => Object.keys(value).length > 0,
   { message: 'empty_patch' },

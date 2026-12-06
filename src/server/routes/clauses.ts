@@ -1,23 +1,12 @@
-import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
+import {
+  ClauseCreateInputSchema as ClauseCreateSchema,
+  ControlClausesInputSchema as ControlClauseSchema,
+} from '../../shared/schemas';
 import { controlInPlan } from '../db/scoping';
 import { createClause, listClauses, setControlClauses } from '../domain/clauses';
 import { parseInput } from '../http/errors';
 import type { Runtime } from '../runtime';
-
-const ClauseCreateSchema = z
-  .object({
-    referential_slug: z.string().nullable().optional(),
-    code: z.string().min(1).max(80),
-    title: z.string().min(1).max(240),
-  })
-  .strict();
-
-const ControlClauseSchema = z
-  .object({
-    clause_ids: z.array(z.string().uuid()).max(200),
-  })
-  .strict();
 
 export function registerClauseRoutes(app: FastifyInstance, runtime: Runtime): void {
   app.get('/api/clauses', async (request) => {

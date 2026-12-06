@@ -1,34 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { BackupDto, Page, PlanDto } from '../../shared/schemas';
-import { ApiClientError, api } from '../lib/api';
-import { useAuth } from '../lib/auth-context';
-import { usePlan } from '../lib/plan-context';
-import { AccessSettings } from '../components/AccessSettings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { BackupDto, Page, PlanDto } from '../../shared/schemas';
+import { AccessSettings } from '../components/AccessSettings';
+import { ApiClientError, api } from '../lib/api';
+import { useAuth } from '../lib/auth-context';
+import { usePlan } from '../lib/plan-context';
 
 type McpPolicy = {
   read_enabled: boolean;
   exports_enabled: boolean;
+  write_plans_enabled: boolean;
   write_create_enabled: boolean;
   write_update_enabled: boolean;
+  write_clauses_enabled: boolean;
   write_set_occurrence_enabled: boolean;
   updated_at: string;
 };
 
 const POLICY_FIELDS: { key: keyof McpPolicy; label: string; hint: string }[] = [
-  { key: 'read_enabled', label: 'Lecture', hint: 'listes, fiches et synthèse' },
+  {
+    key: 'read_enabled',
+    label: 'Lecture',
+    hint: 'plans, contrôles, occurrences, synthèse, tendances, historique, recherche',
+  },
   { key: 'exports_enabled', label: 'Exports', hint: 'CSV et PDF' },
+  {
+    key: 'write_plans_enabled',
+    label: 'Écriture — plans',
+    hint: "créer, renommer, préparer l'année suivante ; proposition à approuver",
+  },
   {
     key: 'write_create_enabled',
     label: 'Écriture — créer un contrôle',
-    hint: 'proposition à approuver',
+    hint: 'créer ou dupliquer ; proposition à approuver',
   },
   {
     key: 'write_update_enabled',
     label: 'Écriture — modifier un contrôle',
-    hint: 'proposition à approuver',
+    hint: 'définition, planning, archivage ; proposition à approuver',
+  },
+  {
+    key: 'write_clauses_enabled',
+    label: 'Écriture — clauses',
+    hint: 'créer une clause, lier des clauses ; proposition à approuver',
   },
   {
     key: 'write_set_occurrence_enabled',
@@ -36,6 +52,20 @@ const POLICY_FIELDS: { key: keyof McpPolicy; label: string; hint: string }[] = [
     hint: 'proposition à approuver',
   },
 ];
+
+const PROPOSAL_LABELS: Record<string, string> = {
+  create_plan: 'Créer un plan',
+  update_plan: 'Modifier un plan',
+  clone_plan: "Préparer l'année suivante",
+  create_control: 'Créer un contrôle',
+  duplicate_control: 'Dupliquer un contrôle',
+  update_control_metadata: 'Modifier un contrôle',
+  change_schedule: 'Changer un planning',
+  archive_control: 'Archiver un contrôle',
+  set_control_clauses: 'Lier des clauses',
+  create_clause: 'Créer une clause',
+  set_occurrence: 'Renseigner une réalisation',
+};
 
 export function Settings() {
   const { plan, reloadPlans } = usePlan();
@@ -276,7 +306,10 @@ export function Settings() {
               className="rounded-md border border-[var(--color-border-brand)] p-3 text-sm"
             >
               <p className="font-medium">
-                {proposal.tool} · {proposal.state} · expire {proposal.expires_at}
+                {PROPOSAL_LABELS[proposal.tool] ?? proposal.tool}{' '}
+                <span className="font-normal text-[var(--color-text-secondary)]">
+                  ({proposal.tool}) · {proposal.state} · expire {proposal.expires_at}
+                </span>
               </p>
               <pre className="mt-2 max-h-40 overflow-auto rounded bg-[var(--color-surface-soft)] p-2 text-xs">
                 {JSON.stringify(proposal.diff, null, 2)}

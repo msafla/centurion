@@ -147,7 +147,7 @@
     <p class="lead">
       CENTURION est une application <strong>locale</strong>, mono-utilisateur par défaut (connexion LDAP ou Google activable pour une équipe) : occurrences récurrentes,
       réalisations auditées, justificatifs, tendances multi-années, exports, sauvegardes — et un serveur
-      MCP pour interroger vos données depuis un assistant IA. Aucune donnée ne quitte la machine,
+      MCP pour travailler sur vos données depuis un assistant IA. Aucune donnée ne quitte la machine,
       sauf via le serveur MCP.
     </p>
     <div class="note">
@@ -332,7 +332,7 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
 
   <section id="mcp">
     <h2><span class="num">5</span>Connecter un assistant IA (MCP)</h2>
-    <p class="lead">Serveur <strong>MCP en stdio</strong>, agnostique de l'hôte (OpenCode, Codex, VS Code, Claude Desktop…).</p>
+    <p class="lead">Tout ce que fait l'interface se fait aussi depuis un assistant IA (Claude Code, Claude Desktop, Codex, Mistral Vibe, OpenCode, VS Code…) par le serveur <strong>MCP en stdio</strong>.</p>
     <ol class="steps">
       <li>Démarrez le backend : <code>docker compose up -d</code></li>
       <li>Configurez l'hôte MCP (ex. <code>.mcp.json</code>) :</li>
@@ -347,13 +347,17 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
   }
 }</code></pre>
     <p>En développement (hors Docker, Linux + Node 24), le lanceur <code>scripts/mcp-stdio.sh</code> reste disponible (voir <code>docs/MCP.md</code>).</p>
-    <p><strong>Lecture seule par défaut — 10 outils :</strong> <code>list_plans</code>, <code>get_plan</code>, <code>list_controls</code>,
-    <code>get_control</code>, <code>list_occurrences</code>, <code>get_summary</code>, <code>get_trends</code>, <code>list_clauses</code>,
-    <code>export_controls_csv</code>, <code>generate_report_pdf</code>.</p>
-    <p>Les <strong>écritures</strong> (<code>create_control</code>, <code>update_control_metadata</code>, <code>set_occurrence</code>)
-    sont désactivées par défaut : on les active par permission dans Paramètres → Permissions MCP. Chaque appel
-    d'écriture ne crée qu'une proposition, et aucune donnée n'est modifiée avant une approbation explicite dans
-    l'UI (Paramètres → Approbations MCP). Détails dans <code>docs/MCP.md</code>.</p>
+    <p><code>docker compose up -d</code> démarre l'application ; le serveur MCP, lui, est lancé <strong>à la demande</strong>
+    par votre assistant (<code>docker exec -i centurion …</code>) et s'arrête avec sa session. Rien d'autre à démarrer.</p>
+    <p>Le serveur fonctionne en <strong>Code Mode</strong>, par défaut et sans alternative : l'assistant reçoit deux outils, <code>search_api</code>
+    (les opérations, décrites en TypeScript) et <code>execute</code> (un script isolé qui enchaîne les appels). Les
+    <strong>28 opérations</strong> couvrent les lectures, les exports CSV et PDF, et les écritures (plans, contrôles,
+    planning, archivage, clauses, réalisations).</p>
+    <p>Par défaut, l'assistant peut lire et exporter ; les <strong>écritures</strong> sont désactivées et s'activent par
+    famille dans Paramètres → Permissions MCP. Chaque écriture ne crée qu'une proposition avec son diff : aucune donnée
+    n'est modifiée avant une approbation explicite dans Paramètres → Approbations MCP. L'administration (comptes,
+    jetons, sauvegardes, permissions, approbations) n'est jamais accessible par MCP. Tutoriel pas à pas (Claude, Codex,
+    Vibe) dans <code>docs/MCP.md</code>.</p>
     <div class="note"><strong>Attention :</strong> les données renvoyées à l'hôte IA peuvent être transmises par cet hôte à son fournisseur de modèle.</div>
   </section>
 

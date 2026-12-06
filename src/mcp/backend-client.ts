@@ -1,5 +1,5 @@
 import { request as httpRequest } from 'node:http';
-import type { McpPolicy } from '../server/mcp/policy-store';
+import { defaultMcpPolicy, type McpPolicy } from '../server/mcp/policy-store';
 import { readBackendInfo, readToken } from '../server/storage/runtime-files';
 
 export class McpBackendError extends Error {
@@ -46,7 +46,10 @@ function postJson(origin: string, token: string, body: unknown): Promise<HttpRes
         const chunks: Buffer[] = [];
         response.on('data', (chunk: Buffer) => chunks.push(chunk));
         response.on('end', () =>
-          resolve({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }),
+          resolve({
+            status: response.statusCode ?? 0,
+            text: Buffer.concat(chunks).toString('utf8'),
+          }),
         );
       },
     );
@@ -95,14 +98,7 @@ export class BackendClient {
 
   /** Permissions chosen in the CENTURION UI. Read-only by default when unknown. */
   policy(): McpPolicy {
-    return (
-      readBackendInfo(this.dataDir)?.policy ?? {
-        read_enabled: true,
-        exports_enabled: true,
-        write_create_enabled: false,
-        write_update_enabled: false,
-        write_set_occurrence_enabled: false,
-      }
-    );
+    // Missing keys (a backend.json written before a permission existed) stay off.
+    return { ...defaultMcpPolicy(), ...readBackendInfo(this.dataDir)?.policy };
   }
 }

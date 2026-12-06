@@ -1,29 +1,14 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { PageInputSchema, optionalText, requiredText } from '../../shared/schemas';
+import {
+  PageInputSchema,
+  PlanCreateInputSchema as PlanCreateSchema,
+  PlanPatchInputSchema as PlanPatchSchema,
+} from '../../shared/schemas';
+import type { MutationDeps } from '../db/database';
 import { planInScope } from '../db/scoping';
 import { cloneYear, createPlan, listPlans, toPlanDto, updatePlan } from '../domain/plans';
 import { parseInput } from '../http/errors';
-import type { MutationDeps } from '../db/database';
 import type { Runtime } from '../runtime';
-
-const PlanCreateSchema = z
-  .object({
-    year: z.number().int().min(2000).max(2100),
-    name: requiredText(160),
-    perimeter: optionalText(1000),
-  })
-  .strict();
-
-const PlanPatchSchema = z
-  .object({
-    name: requiredText(160).optional(),
-    perimeter: optionalText(1000).optional(),
-  })
-  .strict()
-  .refine((value) => value.name !== undefined || value.perimeter !== undefined, {
-    message: 'empty_patch',
-  });
 
 function deps(runtime: Runtime): MutationDeps {
   return { db: runtime.db, clock: runtime.clock };

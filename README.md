@@ -20,8 +20,9 @@ recurring checks, audited completions, evidence, multi-year trends and CSV/PDF
 exports. It runs single-user in a hardened Docker container on your machine;
 teams can enable LDAP or OpenID Connect (Google) sign-in with viewer, editor
 and admin roles, and scoped API tokens on a versioned `/api/v1`. The signed
-multi-arch image ships with an SBOM and SLSA provenance. An optional MCP server
-lets an AI assistant read the plan, with every write held for human approval.
+multi-arch image ships with an SBOM and SLSA provenance. Its MCP server (Code
+Mode) lets Claude, Codex, Mistral Vibe or any MCP client do everything the UI
+does, with every write held for human approval.
 MIT licensed; documentation in French.
 
 ## À qui il s'adresse
@@ -45,10 +46,11 @@ MIT licensed; documentation in French.
   clauses de référentiels (ISO 27001, ISAE 3402…), recherche.
 - **Partager** : exports CSV et rapport PDF ; import depuis un tableur CSV/XLSX.
 - **Protéger** : sauvegardes automatiques et manuelles, restauration encadrée.
-- **Brancher une IA** : serveur MCP en lecture seule par défaut. Une IA peut
-  proposer une modification, mais rien ne change sans votre approbation dans
-  l'interface. Un *Code Mode* optionnel permet à l'IA d'enchaîner plusieurs
-  lectures dans un script isolé.
+- **Travailler avec une IA** : tout ce que fait l'interface se fait aussi depuis
+  Claude, Codex, Mistral Vibe ou tout client MCP. Le serveur MCP en *Code Mode*
+  donne à l'IA l'API complète, qu'elle appelle depuis un script isolé. Elle lit
+  librement ; chacune de ses écritures est une proposition qui ne s'applique
+  qu'après votre approbation dans l'interface. Lecture seule par défaut.
 
 Les exemples ISO 27001 et ISAE 3402 illustrent le suivi ; ils ne constituent ni
 une évaluation de conformité ni une opinion d'assurance.
@@ -81,7 +83,8 @@ la commande de vérification (cosign 3 ou plus récent). Construire depuis les s
 Pour servir une équipe (HTTPS, connexion LDAP ou Google, rôles) : voir
 [docs/AUTH.md](docs/AUTH.md).
 
-Pour brancher un assistant IA (Claude Code, Claude Desktop, Codex…) :
+Pour brancher un assistant IA (Claude Code, Claude Desktop, Codex, Mistral
+Vibe…), tutoriel complet dans [docs/MCP.md](docs/MCP.md) :
 
 ```bash
 claude mcp add --transport stdio centurion -- \
@@ -98,9 +101,10 @@ par cet assistant à son fournisseur de modèle.
 | [Notice d'utilisation](docs/NOTICE.md) ([version web](docs/notice.html)) | Utilisateurs | Tour des écrans, usages du quotidien |
 | [Notice de l'API](docs/API.md) | Intégrateurs, scripts | API versionnée `/api/v1` : règles, jetons, exemples, référence des routes |
 | [Authentification](docs/AUTH.md) | Administrateurs | Exposer en HTTPS, OpenLDAP, Google, rôles, jetons d'API |
-| [Serveur MCP](docs/MCP.md) | Utilisateurs d'assistants IA | Outils, permissions, approbations, Code Mode |
+| [Serveur MCP](docs/MCP.md) | Utilisateurs d'assistants IA | Tutoriel Claude / Codex / Vibe, opérations, permissions, approbations |
 | [Maintenance](docs/MAINTENANCE.md) | Mainteneurs, contributeurs | Architecture, développement, tests, Docker, CI, publication |
 | [Contribuer](CONTRIBUTING.md) | Contributeurs | Règles et vérifications avant une pull request |
+| [AGENTS.md](AGENTS.md) | Agents de code, développeurs | Carte du dépôt, commandes, règles, recettes pour adapter l'outil |
 | [Sécurité](SECURITY.md) | Tous | Modèle de menace, signalement privé de vulnérabilité |
 | [Historique](CHANGELOG.md) | Tous | Évolutions par version |
 

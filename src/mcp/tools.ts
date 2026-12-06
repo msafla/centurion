@@ -1,9 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server';
-import type { McpPolicy } from '../server/mcp/policy-store';
-import type { BackendClient } from './backend-client';
 import { McpBackendError } from './backend-client';
-import { toolCatalog } from './catalog';
-import type { AdapterLimiter } from './rate-limit';
 
 export const MAX_RESULT_BYTES = 512 * 1024;
 
@@ -53,30 +48,5 @@ export async function guard(handler: Handler) {
     return await handler();
   } catch (error) {
     return errorResult(errorCode(error));
-  }
-}
-
-/** Registers exactly the tools permitted by the persisted MCP policy, one MCP tool per operation. */
-export function registerTools(
-  server: McpServer,
-  client: BackendClient,
-  limiter: AdapterLimiter,
-  policy: McpPolicy,
-): void {
-  for (const def of toolCatalog(policy)) {
-    server.registerTool(
-      def.name,
-      {
-        description: def.description,
-        inputSchema: def.inputSchema,
-        ...(def.readOnly ? {} : { annotations: { readOnlyHint: false } }),
-      },
-      async (args) =>
-        guard(async () => {
-          limiter.check(def.limit);
-          const { status, data, sanitized_fields } = await def.run(client, args);
-          return envelope(status, data, sanitized_fields);
-        }),
-    );
   }
 }

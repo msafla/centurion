@@ -5,7 +5,7 @@ import { buildReport } from '../domain/report';
 import { AppError } from '../http/errors';
 import { reserveArtifact } from '../reports/artifacts';
 import { buildCsv } from '../reports/csv';
-import { PDF_MAX_ROWS, buildReportPdf } from '../reports/report-pdf';
+import { buildReportPdf, PDF_MAX_ROWS } from '../reports/report-pdf';
 import type { Runtime } from '../runtime';
 import { type McpToolName, resolveTool } from './policy';
 import { getMcpPolicy, isToolEnabled } from './policy-store';
@@ -69,7 +69,7 @@ export async function dispatchMcp(
     }
     if (call.kind === 'consult') {
       const dto = getProposal(runtime, call.proposalId);
-      if (dto.tool !== call.tool) {
+      if (call.tool !== null && dto.tool !== call.tool) {
         throw new AppError(404, 'not_found', 'Proposal does not belong to this tool');
       }
       return {

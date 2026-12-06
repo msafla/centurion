@@ -12,8 +12,10 @@ améliorations de sécurité et de documentation.
   [`SECURITY.md`](SECURITY.md).
 - Pour une évolution importante, ouvrez d'abord une issue pour en discuter. Le
   périmètre est volontairement réduit (voir « Limites et hors périmètre » dans
-  le [README](README.md)) : multi-utilisateur, SSO ou transport MCP réseau ne
-  seront pas acceptés sans discussion préalable.
+  le [README](README.md)) : un transport MCP réseau, ou une écriture par IA sans
+  approbation humaine, ne seront pas acceptés sans discussion préalable.
+- Vous travaillez avec un agent de code ? [`AGENTS.md`](AGENTS.md) décrit la
+  carte du dépôt, les commandes et les règles à respecter.
 
 ## Environnement
 

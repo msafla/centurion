@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 const MIGRATIONS: { version: number; file: string }[] = [
   { version: 1, file: '001_initial.sql' },
   { version: 2, file: '002_evidence.sql' },
   { version: 3, file: '003_clauses.sql' },
   { version: 4, file: '004_audit_actor.sql' },
+  { version: 5, file: '005_mcp_operations.sql' },
 ];
 
 function readMigration(file: string): string {

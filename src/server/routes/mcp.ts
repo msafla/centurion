@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { PageInputSchema } from '../../shared/schemas';
@@ -15,12 +16,25 @@ const McpPolicyPatch = z
   .object({
     read_enabled: z.boolean().optional(),
     exports_enabled: z.boolean().optional(),
+    write_plans_enabled: z.boolean().optional(),
     write_create_enabled: z.boolean().optional(),
     write_update_enabled: z.boolean().optional(),
+    write_clauses_enabled: z.boolean().optional(),
     write_set_occurrence_enabled: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: 'empty_patch' });
+
+function isLoopback(address: string | undefined): boolean {
+  if (!address) return false;
+  return address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.');
+}
+
+function sameSecret(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export function registerMcpRoutes(app: FastifyInstance, runtime: Runtime): void {
   app.post('/internal/mcp/dispatch', async (request) => {
@@ -33,15 +47,22 @@ export function registerMcpRoutes(app: FastifyInstance, runtime: Runtime): void 
         throw new AppError(403, 'fetch_metadata_forbidden', 'Fetch metadata is not allowed');
       }
     }
+    // The MCP server runs next to the backend (same container or machine):
+    // refuse anything that did not come from the loopback interface, even with
+    // the token, so a reverse proxy never exposes this route.
+    if (!isLoopback(request.socket.remoteAddress)) {
+      throw new AppError(403, 'not_loopback', 'The internal dispatch only accepts local calls');
+    }
     const token = request.headers['x-centurion-mcp-token'];
-    if (!runtime.mcpToken || token !== runtime.mcpToken) {
+    if (!runtime.mcpToken || typeof token !== 'string' || !sameSecret(token, runtime.mcpToken)) {
       throw new AppError(403, 'invalid_token', 'Invalid MCP token');
     }
     const body = parseInput(DispatchBody, request.body);
     return dispatchMcp(app, runtime, body.tool as McpToolName, body.arguments ?? {});
   });
 
-  // UI-only routes: not reachable through the MCP dispatch allowlist.
+  // Proposal list: also readable through MCP (list_proposals). Approving,
+  // rejecting and the permissions below stay UI-only.
   app.get('/api/mcp-proposals', async (request) =>
     runtime.gate.runRead(() => {
       const { page, page_size } = parseInput(PageInputSchema, request.query);
@@ -59,9 +80,7 @@ export function registerMcpRoutes(app: FastifyInstance, runtime: Runtime): void 
     return runtime.gate.runExclusive(() => rejectProposal(runtime, proposalId));
   });
 
-  app.get('/api/mcp-policy', async () =>
-    runtime.gate.runRead(() => getMcpPolicy(runtime.db.db)),
-  );
+  app.get('/api/mcp-policy', async () => runtime.gate.runRead(() => getMcpPolicy(runtime.db.db)));
 
   app.put('/api/mcp-policy', async (request) => {
     const patch = parseInput(McpPolicyPatch, request.body);

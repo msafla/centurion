@@ -21,9 +21,9 @@ function matches(def: ToolDef, terms: string[]): boolean {
 }
 
 /**
- * Code Mode (search + execute): two MCP tools instead of one per operation.
- * The operations, their strict input validation, adapter limits, backend
- * allowlist and output projection are exactly those of the classic mode.
+ * Code Mode (search + execute), the only MCP mode: two MCP tools instead of one
+ * per operation. Each operation keeps its strict input validation, adapter
+ * limits, backend allowlist and output projection.
  */
 export function registerCodeMode(
   server: McpServer,

@@ -1,20 +1,21 @@
 import { z } from 'zod';
+import { TOOL_PERMISSION, type WriteTool } from '../server/mcp/policy';
+import type { McpPolicy } from '../server/mcp/policy-store';
+import { WRITE_ARGUMENTS } from '../server/mcp/write-arguments';
 import {
+  AuditDtoSchema,
   ClauseDtoSchema,
   ConformiteSchema,
+  type ControlDto,
   ControlDtoSchema,
   ControlListFilterSchema,
-  type ControlDto,
-  CreateControlInputSchema,
   FilterInputSchema,
   type OccurrenceDto,
   OccurrenceStateSchema,
   PlanDtoSchema,
+  ReferentialDtoSchema,
   ReferentialSlugSchema,
-  StatusInputSchema,
-  UpdateMetadataInputSchema,
 } from '../shared/schemas';
-import type { McpPolicy } from '../server/mcp/policy-store';
 import type { BackendClient } from './backend-client';
 import type { AdapterLimitKind } from './rate-limit';
 import { projectMcpOutput } from './sanitize';
@@ -92,6 +93,24 @@ const TrendPointSchema = z.object({
   summary: SummarySchema,
 });
 
+const ReportRowSchema = OccurrenceSummarySchema.extend({
+  completed_date: z.string().nullable(),
+  comment: z.string().nullable(),
+  evidence_ref: z.string().nullable(),
+});
+
+const ReportSchema = z.object({
+  plan: PlanDtoSchema,
+  generated_at: z.string(),
+  summary: SummarySchema,
+  rows: z.object({
+    items: z.array(ReportRowSchema),
+    page: z.number(),
+    page_size: z.number(),
+    total: z.number(),
+  }),
+});
+
 const PaginationInput = {
   page: z.number().int().min(1).optional(),
   page_size: z.number().int().min(1).max(100).optional(),
@@ -100,7 +119,7 @@ const PaginationInput = {
 const ProposalSchema = z.object({
   id: z.string(),
   tool: z.string(),
-  plan_id: z.string(),
+  plan_id: z.string().nullable(),
   target_id: z.string().nullable(),
   state: z.string(),
   expires_at: z.string(),
@@ -110,37 +129,25 @@ const ProposalSchema = z.object({
 
 const ProposalConsultInput = z.object({ proposal_id: z.string().uuid() }).strict();
 
-const CreateControlInput = z.union([
-  ProposalConsultInput,
-  z.object({ plan_id: z.string().uuid(), input: CreateControlInputSchema }).strict(),
-]);
+const SearchHitSchema = z.object({
+  control_id: z.string(),
+  plan_id: z.string(),
+  plan_year: z.number(),
+  plan_name: z.string(),
+  code: z.string(),
+  title: z.string(),
+  status: z.string(),
+});
 
-const UpdateMetadataPatchSchema = UpdateMetadataInputSchema.refine(
-  (value) => Object.keys(value).length > 0,
-  { message: 'empty_patch' },
-);
-
-const UpdateControlMetadataInput = z.union([
-  ProposalConsultInput,
-  z
-    .object({
-      plan_id: z.string().uuid(),
-      control_id: z.string().uuid(),
-      input: UpdateMetadataPatchSchema,
-    })
-    .strict(),
-]);
-
-const SetOccurrenceInput = z.union([
-  ProposalConsultInput,
-  z
-    .object({
-      plan_id: z.string().uuid(),
-      occurrence_id: z.string().uuid(),
-      input: StatusInputSchema,
-    })
-    .strict(),
-]);
+const EvidenceSchema = z.object({
+  id: z.string(),
+  occurrence_id: z.string(),
+  original_name: z.string(),
+  mime_type: z.string(),
+  size_bytes: z.number(),
+  sha256: z.string(),
+  created_at: z.string(),
+});
 
 function controlSummary(control: ControlDto) {
   return {
@@ -165,6 +172,15 @@ function occurrenceSummary(occurrence: OccurrenceDto) {
     automated: occurrence.control.automated,
     fait: occurrence.realization?.fait ?? null,
     conformite: occurrence.realization?.conformite ?? null,
+  };
+}
+
+function reportRow(occurrence: OccurrenceDto) {
+  return {
+    ...occurrenceSummary(occurrence),
+    completed_date: occurrence.realization?.completed_date ?? null,
+    comment: occurrence.realization?.comment ?? null,
+    evidence_ref: occurrence.realization?.evidence_ref ?? null,
   };
 }
 
@@ -288,6 +304,73 @@ const READ_DEFS: ToolDef[] = [
     z.object({ referential: ReferentialSlugSchema.optional() }).strict(),
     z.array(ClauseDtoSchema),
   ),
+  projected(
+    'list_referentials',
+    'List the referential catalogue (slug and label). Unknown slugs used in a control are created on the fly.',
+    z.object({}).strict(),
+    z.array(ReferentialDtoSchema),
+  ),
+  projected(
+    'search_controls',
+    'Search controls of every plan by code, title or description (at most 50 results, archived included).',
+    z.object({ query: z.string().min(1).max(120) }).strict(),
+    z.array(SearchHitSchema),
+  ),
+  projected(
+    'get_control_history',
+    'Get the audit history of a control (who changed what, when, before and after), most recent first.',
+    z
+      .object({ plan_id: z.string().uuid(), control_id: z.string().uuid(), ...PaginationInput })
+      .strict(),
+    PageSchema(AuditDtoSchema),
+  ),
+  projected(
+    'get_report',
+    'Get the report of a plan: summary plus a page of filtered occurrences with their outcome, comment and evidence reference.',
+    z
+      .object({
+        plan_id: z.string().uuid(),
+        filters: FilterInputSchema.optional(),
+        ...PaginationInput,
+      })
+      .strict(),
+    ReportSchema,
+    {
+      transform: (raw) => {
+        const report = raw as {
+          plan: unknown;
+          generated_at: string;
+          summary: unknown;
+          rows: Page<OccurrenceDto>;
+        };
+        return {
+          plan: report.plan,
+          generated_at: report.generated_at,
+          summary: report.summary,
+          rows: { ...report.rows, items: report.rows.items.map(reportRow) },
+        };
+      },
+    },
+  ),
+  projected(
+    'list_evidence',
+    'List the evidence files attached to an occurrence (metadata only).',
+    z.object({ plan_id: z.string().uuid(), occurrence_id: z.string().uuid() }).strict(),
+    z.array(EvidenceSchema),
+  ),
+  projected(
+    'list_proposals',
+    'List MCP write proposals and their state (pending, applied, rejected, expired), most recent first.',
+    z.object(PaginationInput).strict(),
+    PageSchema(ProposalSchema),
+  ),
+  projected(
+    'get_proposal',
+    'Get one write proposal by id, with its diff and, once applied, its result.',
+    z.object({ proposal_id: z.string().uuid() }).strict(),
+    ProposalSchema,
+    { transform: (raw) => (raw as { data: unknown }).data },
+  ),
 ];
 
 const EXPORT_DEFS: ToolDef[] = [
@@ -324,37 +407,36 @@ function proposal(name: string, description: string, inputSchema: z.ZodType): To
   };
 }
 
+const WRITE_DESCRIPTIONS: Record<WriteTool, string> = {
+  create_plan: 'Propose creating the annual plan of a year (one plan per year).',
+  update_plan: 'Propose renaming a plan or changing its perimeter.',
+  clone_plan: "Propose creating next year's plan with a copy of the active controls of this one.",
+  create_control: 'Propose creating a control; its occurrences are generated from its schedule.',
+  duplicate_control:
+    'Propose copying a control under a new code, with the same definition and schedule.',
+  update_control_metadata:
+    'Propose updating a control definition (title, description, reference, domain, owner, method, expected evidence, referentials, automation). Code, schedule and status have their own operations.',
+  change_schedule:
+    'Propose changing a control schedule from an effective date: open occurrences after it are superseded and new ones created. The diff shows the counts.',
+  archive_control:
+    'Propose archiving a control from an effective date; its open occurrences from that date are superseded, completed ones are kept.',
+  set_control_clauses: 'Propose replacing the clauses linked to a control (list of clause ids).',
+  create_clause: 'Propose creating a clause (code, title, optional referential slug).',
+  set_occurrence:
+    'Propose recording an occurrence outcome (done or not, conformity, completion date, comment, evidence reference).',
+};
+
+const WRITE_DEFS: ToolDef[] = (Object.keys(WRITE_DESCRIPTIONS) as WriteTool[]).map((name) =>
+  proposal(
+    name,
+    `${WRITE_DESCRIPTIONS[name]} Returns a proposal: nothing changes until a person approves it in the CENTURION UI. Pass { proposal_id } alone to consult a proposal of this operation.`,
+    z.union([ProposalConsultInput, WRITE_ARGUMENTS[name]]),
+  ),
+);
+
 /** Exactly the operations permitted by the persisted MCP policy, in a stable order. */
 export function toolCatalog(policy: McpPolicy): ToolDef[] {
-  const defs: ToolDef[] = [];
-  if (policy.read_enabled) defs.push(...READ_DEFS);
-  if (policy.exports_enabled) defs.push(...EXPORT_DEFS);
-  if (policy.write_create_enabled) {
-    defs.push(
-      proposal(
-        'create_control',
-        'Propose creating a control. Returns a proposal that must be approved in the CENTURION UI before any data changes. Pass { proposal_id } to consult a proposal of this tool.',
-        CreateControlInput,
-      ),
-    );
-  }
-  if (policy.write_update_enabled) {
-    defs.push(
-      proposal(
-        'update_control_metadata',
-        'Propose updating a control definition (code, planning and status are refused). Returns a proposal approved in the CENTURION UI. Pass { proposal_id } to consult it.',
-        UpdateControlMetadataInput,
-      ),
-    );
-  }
-  if (policy.write_set_occurrence_enabled) {
-    defs.push(
-      proposal(
-        'set_occurrence',
-        'Propose recording an occurrence outcome. Returns a proposal approved in the CENTURION UI. Pass { proposal_id } to consult it.',
-        SetOccurrenceInput,
-      ),
-    );
-  }
-  return defs;
+  return [...READ_DEFS, ...EXPORT_DEFS, ...WRITE_DEFS].filter(
+    (def) => policy[TOOL_PERMISSION[def.name as keyof typeof TOOL_PERMISSION]],
+  );
 }

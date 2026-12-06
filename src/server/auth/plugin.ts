@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Config } from '../config';
 import { actorContext, privateContext } from '../context';
 import { AppError } from '../http/errors';
-import { type Role, minRole, roleRank } from './config';
+import { minRole, type Role, roleRank } from './config';
 import {
   type DirectoryUser,
   LdapAuthenticator,
@@ -62,6 +62,17 @@ export function createAuthServices(config: Config, dataDir: string): AuthService
 function pathOf(url: string): string {
   const index = url.indexOf('?');
   return index === -1 ? url : url.slice(0, index);
+}
+
+/**
+ * Human decisions on AI activity: approving or rejecting an MCP proposal and
+ * changing MCP permissions. An API token is a script, not a person, so these
+ * need a signed-in browser session (otherwise a token could approve its own
+ * proposals).
+ */
+export function requiresSession(method: string, path: string): boolean {
+  if (path === '/api/mcp-policy') return method !== 'GET' && method !== 'HEAD';
+  return method === 'POST' && /^\/api\/mcp-proposals\/[^/]+\/(approve|reject)$/.test(path);
 }
 
 /** Minimum role for a route: admin areas, then reads vs writes. */
@@ -202,6 +213,15 @@ export async function registerAuth(
       if (!identity) {
         reply.header('WWW-Authenticate', 'Bearer realm="centurion"');
         return done(new AppError(401, 'authentication_required', 'Sign in or send an API token'));
+      }
+      if (identity.kind === 'token' && requiresSession(request.method, path)) {
+        return done(
+          new AppError(
+            403,
+            'session_required',
+            'Approve AI activity from a signed-in browser session',
+          ),
+        );
       }
       const needed = requiredRole(request.method, path);
       if (roleRank(identity.role) < roleRank(needed)) {

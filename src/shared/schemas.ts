@@ -198,9 +198,7 @@ export const GithubUrlSchema = z
 // Schedule
 // ---------------------------------------------------------------------------
 
-const OnceScheduleSchema = z
-  .object({ kind: z.literal('once'), date: CivilDateSchema })
-  .strict();
+const OnceScheduleSchema = z.object({ kind: z.literal('once'), date: CivilDateSchema }).strict();
 
 const RecurringScheduleSchema = z
   .object({
@@ -241,10 +239,7 @@ const ControlMetadataBase = z
 
 type AutomatedUrlValue = { automated: boolean; automation_github_url: string | null };
 
-function automatedUrlRule(
-  value: AutomatedUrlValue,
-  ctx: z.RefinementCtx,
-): void {
+function automatedUrlRule(value: AutomatedUrlValue, ctx: z.RefinementCtx): void {
   if (!value.automated && value.automation_github_url !== null) {
     ctx.addIssue({
       code: 'custom',
@@ -291,6 +286,61 @@ export const StatusInputSchema = z
   });
 
 export type StatusInput = z.infer<typeof StatusInputSchema>;
+
+// Inputs of the plan, control-action and clause routes. Shared so the API and
+// the MCP operations validate exactly the same way.
+
+export const PlanCreateInputSchema = z
+  .object({
+    year: z.number().int().min(2000).max(2100),
+    name: requiredText(160),
+    perimeter: optionalText(1000),
+  })
+  .strict();
+export type PlanCreateInput = z.infer<typeof PlanCreateInputSchema>;
+
+export const PlanPatchInputSchema = z
+  .object({
+    name: requiredText(160).optional(),
+    perimeter: optionalText(1000).optional(),
+  })
+  .strict()
+  .refine((value) => value.name !== undefined || value.perimeter !== undefined, {
+    message: 'empty_patch',
+  });
+export type PlanPatchInput = z.infer<typeof PlanPatchInputSchema>;
+
+export const DuplicateControlInputSchema = z.object({ new_code: CodeSchema }).strict();
+
+export const ArchiveControlInputSchema = z.object({ effective_date: CivilDateSchema }).strict();
+
+export const ScheduleChangeInputSchema = z
+  .object({
+    schedule: ScheduleSchema,
+    active_from: CivilDateSchema.nullable(),
+    active_to: CivilDateSchema.nullable(),
+    effective_date: CivilDateSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.active_from && value.active_to && value.active_from > value.active_to) {
+      ctx.addIssue({ code: 'custom', message: 'active_window_inverted', path: ['active_to'] });
+    }
+  });
+export type ScheduleChangeInput = z.infer<typeof ScheduleChangeInputSchema>;
+
+export const ClauseCreateInputSchema = z
+  .object({
+    referential_slug: z.string().nullable().optional(),
+    code: z.string().min(1).max(80),
+    title: z.string().min(1).max(240),
+  })
+  .strict();
+export type ClauseCreateInput = z.infer<typeof ClauseCreateInputSchema>;
+
+export const ControlClausesInputSchema = z
+  .object({ clause_ids: z.array(z.string().uuid()).max(200) })
+  .strict();
 
 export const FilterInputSchema = z
   .object({

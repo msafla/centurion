@@ -11,12 +11,12 @@ import { buildApp } from '../../src/server/app';
 import { fixedClock } from '../../src/server/clock';
 import { loadConfig } from '../../src/server/config';
 import { openDatabase } from '../../src/server/db/database';
+import { READ_TOOLS, WRITE_TOOLS } from '../../src/server/mcp/policy';
+import { getMcpPolicy } from '../../src/server/mcp/policy-store';
 import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
-import { getMcpPolicy } from '../../src/server/mcp/policy-store';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 import { writeBackendInfo, writeRuntimeFiles } from '../../src/server/storage/runtime-files';
-import { READ_TOOLS } from '../../src/server/mcp/policy';
 
 const tsxBin = resolve('node_modules', '.bin', 'tsx');
 const serverPath = fileURLToPath(new URL('../../src/mcp/server.ts', import.meta.url));
@@ -91,26 +91,35 @@ function textOf(result: { content?: unknown }): Record<string, unknown> {
   return JSON.parse(content[0]?.text ?? '{}') as Record<string, unknown>;
 }
 
+async function execute(client: Client, code: string): Promise<Record<string, unknown>> {
+  return textOf(await client.callTool({ name: 'execute', arguments: { code } }));
+}
+
 describe('MCP stdio read-only', () => {
-  it('lists exactly the ten read tools and answers a call in legacy and modern modes', async () => {
+  it('exposes only search_api and execute and answers reads in legacy and modern modes', async () => {
     for (const mode of ['legacy', 'modern'] as const) {
       const client = await connect(mode, dataDir);
       const tools = await client.listTools();
-      expect(tools.tools.map((tool) => tool.name).sort()).toEqual([...READ_TOOLS].sort());
-      expect(tools.tools.some((tool) => tool.name === 'create_control')).toBe(false);
+      expect(tools.tools.map((tool) => tool.name).sort()).toEqual(['execute', 'search_api']);
 
-      const result = await client.callTool({ name: 'list_plans', arguments: {} });
-      const body = textOf(result);
-      expect(body.status).toBe('ok');
-      expect(body.data_origin).toBe('centurion_data');
-      expect(body.trust).toBe('untrusted_data');
+      const all = await client.callTool({ name: 'search_api', arguments: {} });
+      const declarations = (all.content as { text: string }[])[0]?.text ?? '';
+      for (const name of READ_TOOLS) expect(declarations).toContain(`${name}(input:`);
+      expect(declarations).not.toContain('create_control(');
 
-      const trends = textOf(await client.callTool({ name: 'get_trends', arguments: {} }));
-      expect(trends.status).toBe('ok');
-      expect(Array.isArray(trends.data)).toBe(true);
-      const clauses = textOf(await client.callTool({ name: 'list_clauses', arguments: {} }));
-      expect(clauses.status).toBe('ok');
-      expect(Array.isArray(clauses.data)).toBe(true);
+      const body = await execute(
+        client,
+        `const plans = await centurion.list_plans({});
+         const trends = await centurion.get_trends({});
+         const clauses = await centurion.list_clauses({});
+         return { plans: plans.total, trends: Array.isArray(trends), clauses: Array.isArray(clauses) };`,
+      );
+      expect(body).toMatchObject({
+        status: 'ok',
+        data_origin: 'centurion_data',
+        trust: 'untrusted_data',
+        data: { plans: 1, trends: true, clauses: true },
+      });
       await client.close();
     }
   }, 60_000);
@@ -119,11 +128,16 @@ describe('MCP stdio read-only', () => {
     const emptyDir = mkdtempSync(join(tmpdir(), 'centurion-mcp-empty-'));
     dirs.push(emptyDir);
     const client = await connect('modern', emptyDir);
-    const result = await client.callTool({ name: 'list_plans', arguments: {} });
-    const body = textOf(result);
-    expect(body.status).toBe('error');
-    expect((body.error as { code: string }).code).toBe('backend_unavailable');
+    const body = await execute(
+      client,
+      'try { await centurion.list_plans({}); return "no error"; } catch (e) { return e.message; }',
+    );
+    expect(body.data).toBe('backend_unavailable');
     await client.close();
+  }, 60_000);
+
+  it('refuses the removed one-tool-per-operation mode', async () => {
+    await expect(connect('modern', dataDir, { CENTURION_MCP_MODE: 'tools' })).rejects.toThrow();
   }, 60_000);
 });
 
@@ -144,18 +158,9 @@ const controlInput = {
   active_to: null,
 };
 
-async function expectToolError(client: Client, name: string, args: unknown): Promise<void> {
-  try {
-    const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
-    expect((result as { isError?: boolean }).isError).toBe(true);
-  } catch {
-    // SDK-level schema rejection is an acceptable refusal.
-  }
-}
-
 describe('MCP stdio Code Mode', () => {
-  it('replaces the tool list with search_api and execute over the same read-only operations', async () => {
-    const client = await connect('modern', dataDir, { CENTURION_MCP_MODE: 'code' });
+  it('runs code over the read-only operations in the sandbox', async () => {
+    const client = await connect('modern', dataDir);
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(names).toEqual(['execute', 'search_api']);
 
@@ -214,17 +219,18 @@ describe('MCP stdio Code Mode', () => {
   }, 60_000);
 });
 
-describe('MCP stdio write tools', () => {
-  it('exposes write tools only when the policy enables them and enforces strict inputs', async () => {
+describe('MCP stdio write operations', () => {
+  it('offers write operations only when the policy enables them and enforces strict inputs', async () => {
     const readOnly = await connect('modern', dataDir);
-    expect((await readOnly.listTools()).tools.some((tool) => tool.name === 'create_control')).toBe(
-      false,
-    );
+    expect(await execute(readOnly, 'return typeof centurion.create_control;')).toMatchObject({
+      data: 'undefined',
+    });
     await readOnly.close();
 
     runtime.db.db
       .prepare(
-        'UPDATE mcp_policy SET write_create_enabled = 1, write_update_enabled = 1, write_set_occurrence_enabled = 1 WHERE id = 1',
+        `UPDATE mcp_policy SET write_plans_enabled = 1, write_create_enabled = 1, write_update_enabled = 1,
+           write_clauses_enabled = 1, write_set_occurrence_enabled = 1 WHERE id = 1`,
       )
       .run();
     writeBackendInfo(dataDir, {
@@ -234,30 +240,34 @@ describe('MCP stdio write tools', () => {
     });
 
     const client = await connect('modern', dataDir);
-    const names = (await client.listTools()).tools.map((tool) => tool.name);
-    expect(names).toContain('create_control');
-    expect(names).toContain('update_control_metadata');
-    expect(names).toContain('set_occurrence');
+    const search = await client.callTool({ name: 'search_api', arguments: {} });
+    const declarations = (search.content as { text: string }[])[0]?.text ?? '';
+    for (const name of WRITE_TOOLS) expect(declarations).toContain(`${name}(input:`);
 
-    const plans = textOf(await client.callTool({ name: 'list_plans', arguments: {} }));
-    const planId = (plans.data as { items: { id: string }[] }).items[0]?.id;
-    expect(planId).toBeTruthy();
-
-    const valid = await client.callTool({
-      name: 'create_control',
-      arguments: { plan_id: planId, input: controlInput },
-    });
-    expect(textOf(valid).status).toBe('human_confirmation_required');
-
-    await expectToolError(client, 'create_control', { plan_id: planId, input: {} });
-    await expectToolError(client, 'create_control', {
-      plan_id: planId,
-      input: { ...controlInput, extra: 1 },
-    });
-    await expectToolError(client, 'create_control', {
-      plan_id: planId,
-      input: controlInput,
-      confirm: true,
+    const input = JSON.stringify(controlInput);
+    const body = await execute(
+      client,
+      `const plan = (await centurion.list_plans({})).items[0];
+       const proposal = await centurion.create_control({ plan_id: plan.id, input: ${input} });
+       const refusals = [];
+       for (const bad of [
+         { plan_id: plan.id, input: {} },
+         { plan_id: plan.id, input: { ...${input}, extra: 1 } },
+         { plan_id: plan.id, input: ${input}, confirm: true },
+       ]) {
+         try { await centurion.create_control(bad); refusals.push('accepted'); }
+         catch (e) { refusals.push(e.message); }
+       }
+       return { status: proposal.status, state: proposal.data.state, refusals };`,
+    );
+    expect(body.data).toEqual({
+      status: 'human_confirmation_required',
+      state: 'pending',
+      refusals: [
+        'invalid_input: create_control',
+        'invalid_input: create_control',
+        'invalid_input: create_control',
+      ],
     });
 
     await client.close();

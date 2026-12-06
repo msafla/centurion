@@ -80,13 +80,13 @@ describe('migrations and pragmas', () => {
     const path = join(dir, 'centurion.sqlite');
 
     const first = openDatabase(path);
-    expect(first.schemaVersion).toBe(4);
+    expect(first.schemaVersion).toBe(5);
     first.close();
 
     const second = openDatabase(path);
     handles.push(second);
-    expect(second.schemaVersion).toBe(4);
-    expect(second.db.pragma('user_version', { simple: true })).toBe(4);
+    expect(second.schemaVersion).toBe(5);
+    expect(second.db.pragma('user_version', { simple: true })).toBe(5);
     const tables = second.db
       .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
       .all() as { name: string }[];
@@ -151,7 +151,9 @@ describe('realization and occurrence invariants', () => {
     const control = seedControl(handle.db, plan);
     const occurrence = seedOccurrence(handle.db, control, '2028-03-31');
     insertRealization(handle.db, occurrence);
-    const state = handle.db.prepare('SELECT state FROM occurrences WHERE id = ?').get(occurrence) as {
+    const state = handle.db
+      .prepare('SELECT state FROM occurrences WHERE id = ?')
+      .get(occurrence) as {
       state: string;
     };
     expect(state.state).toBe('completed');

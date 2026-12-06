@@ -41,11 +41,11 @@ Hôte IA ──stdio──▶ adaptateur MCP (src/mcp)
 | `src/server/backups/` | Sauvegarde, catalogue, restauration et reprise après arrêt |
 | `src/server/imports/` | Import CSV/XLSX : téléversement, contrôle du ZIP, aperçu, application |
 | `src/server/reports/` | Rapport PDF (composants pdfcn intégrés) et export CSV |
-| `src/server/mcp/` | Politique MCP, allowlist, limites, propositions à approuver |
+| `src/server/mcp/` | Opérations MCP et permissions (`policy.ts`), arguments d'écriture, propositions à approuver, limites |
 | `src/server/storage/` | Verrou d'instance, chemins privés, fichiers runtime, porte d'opérations |
-| `src/mcp/catalog.ts` | Les 13 opérations MCP (entrée, sortie, limite), décrites une fois |
-| `src/mcp/tools.ts` | Mode MCP par défaut : un outil par opération |
-| `src/mcp/code-mode/` | Code Mode : `search_api`, `execute`, sandbox QuickJS en worker |
+| `src/mcp/catalog.ts` | Les 28 opérations MCP (entrée, sortie, limite), décrites une fois |
+| `src/mcp/tools.ts` | Enveloppe et erreurs des réponses MCP |
+| `src/mcp/code-mode/` | Code Mode, seul mode : `search_api`, `execute`, sandbox QuickJS en worker |
 | `scripts/` | Développement, démo, captures, diagnostic, healthcheck Docker |
 | `tests/` | `unit`, `integration`, `security`, `mcp` (Vitest) et `e2e` (Playwright) |
 
@@ -75,7 +75,6 @@ Ne jamais versionner ces fichiers (le `.gitignore` les exclut).
 | `CENTURION_LISTEN_HOST` | `127.0.0.1` (défaut) ou `0.0.0.0` (conteneur uniquement) |
 | `CENTURION_DEMO=1` | Mode démo (utilisé par `npm run dev:demo`) |
 | `CENTURION_DEV=1` / `NODE_ENV=development` | Mode développement (origine Vite `:5173` autorisée) |
-| `CENTURION_MCP_MODE` | Adaptateur MCP : `tools` (défaut) ou `code` |
 | `CENTURION_PUBLIC_URL` | Origine publique (défaut `http://127.0.0.1:4317`) ; hors bouclage : `https://` et authentification obligatoires |
 | `CENTURION_TRUST_PROXY=1` | Faire confiance à `X-Forwarded-*` (derrière un reverse proxy) |
 | `CENTURION_AUTH_PROVIDERS` | `ldap`, `oidc`, `ldap,oidc` ; vide = mode local sans connexion |
@@ -148,7 +147,8 @@ npm run format       # formatage Biome
 - `tests/integration` : application Fastify complète via `app.inject()`, base
   SQLite temporaire.
 - `tests/security` : gardes navigateur, en-têtes, refus cross-site.
-- `tests/mcp` : politique, stdio (modes `tools` et `code`), sandbox, propositions.
+- `tests/mcp` : politique, stdio (Code Mode), sandbox, propositions, et
+  `full-operations` qui fait passer chaque opération par MCP.
 - `tests/e2e` : scénarios navigateur, dont `full-tour` qui exerce chaque
   fonction de l'interface ; leurs captures vont dans `test-results/` (ignoré).
 
@@ -210,7 +210,7 @@ Préférer toutefois les sauvegardes de l'application (cohérentes, cataloguées
 | --- | --- |
 | `check` | `npm ci`, `npm run check`, `npm run build` |
 | `e2e` | build puis les scénarios Playwright Chromium, dont `full-tour` qui exerce chaque fonction de l'interface |
-| `docker` | build de l'image, scan Trivy bloquant (HIGH/CRITICAL corrigeables, secrets), refus d'une URL publique sans authentification, conteneur durci, `/health`, utilisateur non-root, healthcheck, tests MCP stdio (modes `tools` et `code`) |
+| `docker` | build de l'image, scan Trivy bloquant (HIGH/CRITICAL corrigeables, secrets), refus d'une URL publique sans authentification, conteneur durci, `/health`, utilisateur non-root, healthcheck, tests MCP stdio (poignée de main, appel `execute`) |
 
 `.github/workflows/release.yml` se déclenche sur un tag `v*.*.*` :
 

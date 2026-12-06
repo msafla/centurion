@@ -6,7 +6,47 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.2.0] - 2026-12-06
+
+### Ajouté
+
+- MCP : toutes les opérations métier passent par MCP. Nouvelles lectures
+  (`list_referentials`, `search_controls`, `get_control_history`,
+  `get_report`, `list_evidence`, `list_proposals`, `get_proposal`) et
+  nouvelles écritures (`create_plan`, `update_plan`, `clone_plan`,
+  `duplicate_control`, `change_schedule`, `archive_control`,
+  `set_control_clauses`, `create_clause`), soit 28 opérations. Chaque écriture
+  reste une proposition approuvée dans l'interface ; l'administration reste
+  hors MCP.
+- Permissions MCP « Écriture — plans » et « Écriture — clauses »
+  (désactivées par défaut).
+- `docs/MCP.md` réécrit en tutoriel : Claude Code, Claude Desktop, Codex,
+  Mistral Vibe et autres clients stdio.
+- `AGENTS.md` : carte du dépôt, commandes, règles et recettes pour les agents
+  de code et pour adapter l'outil.
+
+### Sécurité
+
+- Approuver ou refuser une proposition MCP et modifier les permissions MCP
+  exigent une session navigateur : un jeton d'API, même administrateur, reçoit
+  `403 session_required` (un script ou une IA munie d'un jeton ne peut plus
+  approuver ses propres propositions).
+- `/internal/mcp/dispatch` n'accepte que les appels de la boucle locale
+  (`403 not_loopback`), même avec le jeton, et compare le jeton en temps
+  constant.
+- Nouveau test : chaque route de l'API appelée avec un jeton généré pour
+  chaque portée, plus le parcours métier complet par jeton ; aucun secret de
+  jeton dans les réponses ni l'historique.
+- Captures : le jeton d'API et son préfixe sont floutés.
+
 ### Modifié
+
+- MCP : le Code Mode (`search_api` + `execute`) est désormais le seul mode ;
+  `CENTURION_MCP_MODE=tools` arrête le serveur avec un message explicite.
+- Schéma de base 5 (migration `005_mcp_operations.sql`) : propositions sans
+  plan et route cible enregistrée, nouvelles colonnes de permissions.
+- Une opération appliquée depuis une proposition MCP est signée `mcp` dans
+  tout l'historique, y compris pour la création et la copie d'un plan.
 
 - Notice d'utilisation (`docs/NOTICE.md`, `docs/notice.html`) : logo, captures
   de la 1.1, nouvelle section « Travailler en équipe » (connexion, rôles,
@@ -170,6 +210,7 @@ Première version publique.
   téléchargement (`Content-Disposition`), y compris pour des données issues
   d'une sauvegarde restaurée.
 
-[Non publié]: https://github.com/msafla/centurion/compare/v1.1.0...HEAD
+[Non publié]: https://github.com/msafla/centurion/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/msafla/centurion/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/msafla/centurion/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/msafla/centurion/releases/tag/v1.0.0

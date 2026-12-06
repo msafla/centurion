@@ -308,7 +308,7 @@ automatiquement. L'agrégation `/summary` (`by_referentiel`) et le filtre
 | `POST /api/plans/:planId/imports/:importId/apply` | `{}` | bilan (409 si consommé/obsolète) |
 | `DELETE /api/plans/:planId/imports/:importId` | — | `204` |
 
-### Propositions MCP (UI uniquement)
+### Propositions MCP
 
 | Route | Entrée | Réponse |
 | --- | --- | --- |
@@ -316,7 +316,9 @@ automatiquement. L'agrégation `/summary` (`by_referentiel`) et le filtre
 | `POST /api/mcp-proposals/:proposalId/approve` | `{}` | résultat appliqué |
 | `POST /api/mcp-proposals/:proposalId/reject` | `{}` | proposition refusée |
 
-Ces trois routes ne sont **pas** dispatchables par MCP. L'approbation applique la
+L'assistant peut lire la liste (`list_proposals`, `get_proposal`) ; approuver et
+refuser ne sont **pas** dispatchables par MCP, et exigent une session
+navigateur : un jeton d'API reçoit `403 session_required`. L'approbation applique la
 proposition par injection interne sous contexte privé `source=mcp`.
 
 ### Permissions MCP
@@ -324,7 +326,10 @@ proposition par injection interne sous contexte privé `source=mcp`.
 | Route | Entrée | Réponse |
 | --- | --- | --- |
 | `GET /api/mcp-policy` | — | politique courante |
-| `PUT /api/mcp-policy` | au moins un des booléens `read_enabled`, `exports_enabled`, `write_create_enabled`, `write_update_enabled`, `write_set_occurrence_enabled` | politique mise à jour |
+| `PUT /api/mcp-policy` | au moins un des booléens `read_enabled`, `exports_enabled`, `write_plans_enabled`, `write_create_enabled`, `write_update_enabled`, `write_clauses_enabled`, `write_set_occurrence_enabled` | politique mise à jour |
+
+`PUT /api/mcp-policy` exige une session navigateur administrateur (`403
+session_required` avec un jeton).
 
 Le backend revalide chaque appel MCP contre cette politique (`403
 mcp_tool_disabled`) et réécrit `runtime/backend.json` pour que l'adaptateur

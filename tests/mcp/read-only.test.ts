@@ -1,18 +1,17 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { BackendClient } from '../../src/mcp/backend-client';
+import { projectMcpOutput, sanitizeText } from '../../src/mcp/sanitize';
 import { AppError } from '../../src/server/http/errors';
 import { McpLimiter } from '../../src/server/mcp/limits';
 import { ALL_TOOLS, READ_TOOLS, resolveTool, WRITE_TOOLS } from '../../src/server/mcp/policy';
 import { defaultMcpPolicy, isToolEnabled } from '../../src/server/mcp/policy-store';
-import { projectMcpOutput, sanitizeText } from '../../src/mcp/sanitize';
 
 describe('MCP policy', () => {
-  it('exposes exactly the ten read tools and no write tool in read mode', () => {
-    expect(READ_TOOLS).toHaveLength(10);
+  it('lists every read and write operation, administration excluded', () => {
     expect(READ_TOOLS).toEqual([
       'list_plans',
       'get_plan',
@@ -22,11 +21,21 @@ describe('MCP policy', () => {
       'get_summary',
       'get_trends',
       'list_clauses',
+      'list_referentials',
+      'search_controls',
+      'get_control_history',
+      'get_report',
+      'list_evidence',
+      'list_proposals',
+      'get_proposal',
       'export_controls_csv',
       'generate_report_pdf',
     ]);
-    expect(WRITE_TOOLS).toHaveLength(3);
-    expect(ALL_TOOLS).toHaveLength(13);
+    expect(WRITE_TOOLS).toHaveLength(11);
+    expect(ALL_TOOLS).toHaveLength(28);
+    for (const admin of ['approve_proposal', 'restore_backup', 'create_token', 'update_user']) {
+      expect(ALL_TOOLS).not.toContain(admin);
+    }
   });
 
   it('rejects unknown tools and unknown arguments', () => {
@@ -40,16 +49,26 @@ describe('MCP policy', () => {
       method: 'GET',
       url: '/api/plans?page=1&page_size=50',
     });
-    expect(resolveTool('get_plan', { plan_id: '123e4567-e89b-42d3-a456-426614174000' })).toEqual(
-      { kind: 'api', method: 'GET', url: '/api/plans/123e4567-e89b-42d3-a456-426614174000' },
-    );
-    expect(resolveTool('get_trends', {})).toEqual({ kind: 'api', method: 'GET', url: '/api/trends' });
+    expect(resolveTool('get_plan', { plan_id: '123e4567-e89b-42d3-a456-426614174000' })).toEqual({
+      kind: 'api',
+      method: 'GET',
+      url: '/api/plans/123e4567-e89b-42d3-a456-426614174000',
+    });
+    expect(resolveTool('get_trends', {})).toEqual({
+      kind: 'api',
+      method: 'GET',
+      url: '/api/trends',
+    });
     expect(resolveTool('get_trends', { filters: { state: 'open' } })).toEqual({
       kind: 'api',
       method: 'GET',
       url: '/api/trends?state=open',
     });
-    expect(resolveTool('list_clauses', {})).toEqual({ kind: 'api', method: 'GET', url: '/api/clauses' });
+    expect(resolveTool('list_clauses', {})).toEqual({
+      kind: 'api',
+      method: 'GET',
+      url: '/api/clauses',
+    });
     expect(resolveTool('list_clauses', { referential: 'iso_27001' })).toEqual({
       kind: 'api',
       method: 'GET',
@@ -60,12 +79,12 @@ describe('MCP policy', () => {
   it('gates tools through the persisted MCP policy', () => {
     expect(isToolEnabled(defaultMcpPolicy(), 'list_plans')).toBe(true);
     expect(isToolEnabled(defaultMcpPolicy(), 'create_control')).toBe(false);
-    expect(isToolEnabled({ ...defaultMcpPolicy(), write_create_enabled: true }, 'create_control')).toBe(
-      true,
-    );
-    expect(isToolEnabled({ ...defaultMcpPolicy(), exports_enabled: false }, 'export_controls_csv')).toBe(
-      false,
-    );
+    expect(
+      isToolEnabled({ ...defaultMcpPolicy(), write_create_enabled: true }, 'create_control'),
+    ).toBe(true);
+    expect(
+      isToolEnabled({ ...defaultMcpPolicy(), exports_enabled: false }, 'export_controls_csv'),
+    ).toBe(false);
   });
 });
 
@@ -91,7 +110,11 @@ describe('MCP backend client', () => {
       mkdirSync(join(dir, 'runtime'), { recursive: true });
       writeFileSync(
         join(dir, 'runtime', 'backend.json'),
-        JSON.stringify({ origin: 'http://evil.example:4317', epoch: 'e', mcp_write_enabled: false }),
+        JSON.stringify({
+          origin: 'http://evil.example:4317',
+          epoch: 'e',
+          mcp_write_enabled: false,
+        }),
       );
       writeFileSync(join(dir, 'runtime', 'mcp-token'), 'token');
       const client = new BackendClient(dir);

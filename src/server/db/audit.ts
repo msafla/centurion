@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { AuditDto, Page } from '../../shared/schemas';
-import { currentActor } from '../context';
+import { currentActor, privateContext } from '../context';
 import { AppError } from '../http/errors';
 
 export type AuditSource = 'api' | 'mcp' | 'import' | 'system';
@@ -93,6 +93,9 @@ export function insertAudit(
   source: AuditSource,
   atUtc: string,
 ): void {
+  // An operation applied from an approved MCP proposal is recorded as `mcp`,
+  // whatever the route passed (as `withPlanMutation` does).
+  const effectiveSource: AuditSource = privateContext.getStore()?.source ?? source;
   db.prepare(
     `INSERT INTO audit_events
        (id, entity_type, entity_id, plan_id, control_id, action, at_utc, before_json, after_json, source, actor, created_at)
@@ -107,8 +110,8 @@ export function insertAudit(
     atUtc,
     serialize(event.before),
     serialize(event.after),
-    source,
-    currentActor(source),
+    effectiveSource,
+    currentActor(effectiveSource),
     atUtc,
   );
 }

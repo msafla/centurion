@@ -57,6 +57,12 @@ await page.getByTestId('new-token').waitFor();
 await page.getByRole('heading', { name: "Jetons d'API" }).evaluate((el) =>
   window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }),
 );
+// Never publish a token, even a throwaway one: blur the secret and its prefix.
+await page.evaluate(() => {
+  for (const code of document.querySelectorAll('code')) {
+    if (code.textContent?.startsWith('cent_')) code.style.filter = 'blur(6px)';
+  }
+});
 await save('jetons-api');
 
 await page.getByRole('button', { name: 'Se déconnecter' }).click();

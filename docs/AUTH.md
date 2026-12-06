@@ -365,6 +365,11 @@ Règles :
 
 - Un jeton ne peut pas créer d'autres jetons. Seule une session navigateur le
   peut.
+- Un jeton ne peut pas approuver ni refuser une proposition MCP, ni changer
+  les permissions MCP (`403 session_required`) : ces décisions sur l'activité
+  d'une IA restent celles d'une personne connectée.
+- Chaque route de l'API est testée avec un jeton généré pour chaque portée
+  (`tests/security/api-tokens-coverage.test.ts`).
 - **Révoquer** dans la même page arrête le jeton immédiatement. Désactiver le
   compte de son propriétaire aussi.
 - Un administrateur voit et peut révoquer tous les jetons.

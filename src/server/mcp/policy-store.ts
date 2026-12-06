@@ -1,16 +1,13 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import {
-  EXPORT_TOOLS,
-  READ_ONLY_TOOLS,
-  WRITE_TOOLS,
-  type McpToolName,
-} from './policy';
+import { ALL_TOOLS, type McpToolName, TOOL_PERMISSION } from './policy';
 
 export type McpPolicy = {
   read_enabled: boolean;
   exports_enabled: boolean;
+  write_plans_enabled: boolean;
   write_create_enabled: boolean;
   write_update_enabled: boolean;
+  write_clauses_enabled: boolean;
   write_set_occurrence_enabled: boolean;
 };
 
@@ -19,8 +16,10 @@ export type McpPolicyDto = McpPolicy & { updated_at: string };
 type PolicyRow = {
   read_enabled: number;
   exports_enabled: number;
+  write_plans_enabled: number;
   write_create_enabled: number;
   write_update_enabled: number;
+  write_clauses_enabled: number;
   write_set_occurrence_enabled: number;
   updated_at: string;
 };
@@ -29,8 +28,10 @@ export function defaultMcpPolicy(): McpPolicy {
   return {
     read_enabled: true,
     exports_enabled: true,
+    write_plans_enabled: false,
     write_create_enabled: false,
     write_update_enabled: false,
+    write_clauses_enabled: false,
     write_set_occurrence_enabled: false,
   };
 }
@@ -39,8 +40,10 @@ function toDto(row: PolicyRow): McpPolicyDto {
   return {
     read_enabled: row.read_enabled === 1,
     exports_enabled: row.exports_enabled === 1,
+    write_plans_enabled: row.write_plans_enabled === 1,
     write_create_enabled: row.write_create_enabled === 1,
     write_update_enabled: row.write_update_enabled === 1,
+    write_clauses_enabled: row.write_clauses_enabled === 1,
     write_set_occurrence_enabled: row.write_set_occurrence_enabled === 1,
     updated_at: row.updated_at,
   };
@@ -62,14 +65,17 @@ export function updateMcpPolicy(
   const next = { ...getMcpPolicy(db), ...patch };
   db.prepare(
     `UPDATE mcp_policy
-        SET read_enabled = ?, exports_enabled = ?, write_create_enabled = ?,
-            write_update_enabled = ?, write_set_occurrence_enabled = ?, updated_at = ?
+        SET read_enabled = ?, exports_enabled = ?, write_plans_enabled = ?,
+            write_create_enabled = ?, write_update_enabled = ?, write_clauses_enabled = ?,
+            write_set_occurrence_enabled = ?, updated_at = ?
       WHERE id = 1`,
   ).run(
     next.read_enabled ? 1 : 0,
     next.exports_enabled ? 1 : 0,
+    next.write_plans_enabled ? 1 : 0,
     next.write_create_enabled ? 1 : 0,
     next.write_update_enabled ? 1 : 0,
+    next.write_clauses_enabled ? 1 : 0,
     next.write_set_occurrence_enabled ? 1 : 0,
     nowUtc,
   );
@@ -78,11 +84,6 @@ export function updateMcpPolicy(
 
 /** True when the tool is permitted by the persisted policy. */
 export function isToolEnabled(policy: McpPolicy, tool: McpToolName | string): boolean {
-  if ((READ_ONLY_TOOLS as readonly string[]).includes(tool)) return policy.read_enabled;
-  if ((EXPORT_TOOLS as readonly string[]).includes(tool)) return policy.exports_enabled;
-  if (tool === 'create_control') return policy.write_create_enabled;
-  if (tool === 'update_control_metadata') return policy.write_update_enabled;
-  if (tool === 'set_occurrence') return policy.write_set_occurrence_enabled;
-  if ((WRITE_TOOLS as readonly string[]).includes(tool)) return false;
-  return false;
+  if (!ALL_TOOLS.includes(tool as McpToolName)) return false;
+  return policy[TOOL_PERMISSION[tool as McpToolName]];
 }

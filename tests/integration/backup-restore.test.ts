@@ -93,7 +93,7 @@ describe('backup catalog', () => {
     seedControl(runtime.db.db, plan, 'C1');
 
     const dto = await createBackup(runtime, 'manual');
-    expect(dto.schema_version).toBe(4);
+    expect(dto.schema_version).toBe(5);
     expect(dto.size_bytes).toBeGreaterThan(0);
     expect(dto.sha256).toBe(sha256File(backupSqlitePath(dataDir, dto.id)));
 

@@ -1,30 +1,31 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import {
-  ControlMetadataSchema,
-  CreateControlInputSchema,
-  StatusInputSchema,
-  UpdateMetadataInputSchema,
-} from '../../shared/schemas';
 import { MAX_PENDING_PROPOSALS, PREVIEW_TTL_MS } from '../../shared/limits';
+import { ControlMetadataSchema } from '../../shared/schemas';
 import { runWithPrivateContext } from '../context';
-import { planInScope } from '../db/scoping';
-import { controlInPlan, occurrenceInPlan } from '../db/scoping';
-import { metadataOf } from '../domain/controls';
+import { controlInPlan, occurrenceInPlan, planInScope } from '../db/scoping';
+import { clausesForControl } from '../domain/clauses';
+import { metadataOf, rowToSchedule } from '../domain/controls';
+import { toPlanDto } from '../domain/plans';
 import { toRealizationDto } from '../domain/realizations';
 import { generateDates } from '../domain/schedule';
+import { createSchedulePreview } from '../domain/schedule-preview';
 import { AppError, parseInput } from '../http/errors';
 import type { Runtime } from '../runtime';
+import type { WriteTool } from './policy';
+import { WRITE_ARGUMENTS } from './write-arguments';
 
-export type WriteTool = 'create_control' | 'update_control_metadata' | 'set_occurrence';
+export type { WriteTool } from './policy';
+
+type Route = { method: 'POST' | 'PATCH' | 'PUT'; url: string };
 
 export type ProposalRow = {
   id: string;
-  plan_id: string;
+  plan_id: string | null;
   tool: WriteTool;
   normalized_arguments_json: string;
   diff_json: string;
+  route_json: string | null;
   base_plan_revision: number;
   arguments_hash: string;
   engine_epoch: string;
@@ -38,7 +39,7 @@ export type ProposalRow = {
 export type ProposalDto = {
   id: string;
   tool: WriteTool;
-  plan_id: string;
+  plan_id: string | null;
   target_id: string | null;
   state: ProposalRow['state'];
   expires_at: string;
@@ -46,21 +47,7 @@ export type ProposalDto = {
   result: unknown | null;
 };
 
-const CreateArgs = z
-  .object({ plan_id: z.string().uuid(), input: CreateControlInputSchema })
-  .strict();
-const UpdateArgs = z
-  .object({
-    plan_id: z.string().uuid(),
-    control_id: z.string().uuid(),
-    input: UpdateMetadataInputSchema.refine((value) => Object.keys(value).length > 0, {
-      message: 'empty_patch',
-    }),
-  })
-  .strict();
-const SetArgs = z
-  .object({ plan_id: z.string().uuid(), occurrence_id: z.string().uuid(), input: StatusInputSchema })
-  .strict();
+const Args = WRITE_ARGUMENTS;
 
 function hash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -85,92 +72,258 @@ function toDto(row: ProposalRow): ProposalDto {
 }
 
 type Prepared = {
+  planId: string | null;
   payload: unknown;
   targetId: string | null;
   diff: { before: unknown; after: unknown };
+  route: Route;
 };
 
-function prepare(runtime: Runtime, tool: WriteTool, args: unknown): { planId: string; prepared: Prepared } {
+const controlUrl = (planId: string, controlId: string) =>
+  `/api/plans/${planId}/controls/${controlId}`;
+
+/** Validates the arguments, computes the before/after diff and the exact route to apply. */
+function prepare(runtime: Runtime, tool: WriteTool, args: unknown): Prepared {
   const db = runtime.db.db;
-  if (tool === 'create_control') {
-    const parsed = parseInput(CreateArgs, args);
-    const plan = planInScope(db, parsed.plan_id);
-    const dates = generateDates(plan.year, parsed.input.schedule, {
-      active_from: parsed.input.active_from,
-      active_to: parsed.input.active_to,
-    });
-    return {
-      planId: parsed.plan_id,
-      prepared: {
+  switch (tool) {
+    case 'create_plan': {
+      const input = parseInput(Args.create_plan, args);
+      if (db.prepare('SELECT 1 FROM plans WHERE year = ?').get(input.year)) {
+        throw new AppError(409, 'year_exists', 'A plan already exists for this year');
+      }
+      return {
+        planId: null,
+        payload: input,
+        targetId: null,
+        diff: { before: null, after: input },
+        route: { method: 'POST', url: '/api/plans' },
+      };
+    }
+    case 'update_plan': {
+      const parsed = parseInput(Args.update_plan, args);
+      const before = toPlanDto(planInScope(db, parsed.plan_id));
+      return {
+        planId: parsed.plan_id,
+        payload: parsed.input,
+        targetId: parsed.plan_id,
+        diff: {
+          before: { name: before.name, perimeter: before.perimeter },
+          after: { name: before.name, perimeter: before.perimeter, ...parsed.input },
+        },
+        route: { method: 'PATCH', url: `/api/plans/${parsed.plan_id}` },
+      };
+    }
+    case 'clone_plan': {
+      const parsed = parseInput(Args.clone_plan, args);
+      const plan = planInScope(db, parsed.plan_id);
+      if (db.prepare('SELECT 1 FROM plans WHERE year = ?').get(plan.year + 1)) {
+        throw new AppError(409, 'year_exists', 'A plan already exists for the next year');
+      }
+      const controls = (
+        db
+          .prepare("SELECT COUNT(*) AS n FROM controls WHERE plan_id = ? AND status = 'active'")
+          .get(parsed.plan_id) as { n: number }
+      ).n;
+      return {
+        planId: parsed.plan_id,
+        payload: {},
+        targetId: parsed.plan_id,
+        diff: {
+          before: { year: plan.year, name: plan.name },
+          after: { year: plan.year + 1, active_controls_copied: controls },
+        },
+        route: { method: 'POST', url: `/api/plans/${parsed.plan_id}/clone` },
+      };
+    }
+    case 'create_control': {
+      const parsed = parseInput(Args.create_control, args);
+      const plan = planInScope(db, parsed.plan_id);
+      const dates = generateDates(plan.year, parsed.input.schedule, {
+        active_from: parsed.input.active_from,
+        active_to: parsed.input.active_to,
+      });
+      return {
+        planId: parsed.plan_id,
         payload: parsed.input,
         targetId: null,
         diff: {
           before: null,
           after: {
             definition: parsed.input,
-            calendar: { count: dates.length, sample: dates.slice(0, 100), truncated: dates.length > 100 },
+            calendar: {
+              count: dates.length,
+              sample: dates.slice(0, 100),
+              truncated: dates.length > 100,
+            },
           },
         },
-      },
-    };
-  }
-
-  if (tool === 'update_control_metadata') {
-    const parsed = parseInput(UpdateArgs, args);
-    const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
-    if (control.status === 'archived') {
-      throw new AppError(409, 'control_archived', 'Archived control cannot be edited');
+        route: { method: 'POST', url: `/api/plans/${parsed.plan_id}/controls` },
+      };
     }
-    const before = metadataOf(db, control);
-    const merged = parseInput(ControlMetadataSchema, { ...before, ...parsed.input });
-    return {
-      planId: parsed.plan_id,
-      prepared: {
+    case 'duplicate_control': {
+      const parsed = parseInput(Args.duplicate_control, args);
+      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
+      return {
+        planId: parsed.plan_id,
+        payload: { new_code: parsed.new_code },
+        targetId: parsed.control_id,
+        diff: {
+          before: { code: control.code, title: control.title },
+          after: { code: parsed.new_code, title: control.title },
+        },
+        route: {
+          method: 'POST',
+          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/duplicate`,
+        },
+      };
+    }
+    case 'update_control_metadata': {
+      const parsed = parseInput(Args.update_control_metadata, args);
+      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
+      if (control.status === 'archived') {
+        throw new AppError(409, 'control_archived', 'Archived control cannot be edited');
+      }
+      const before = metadataOf(db, control);
+      const merged = parseInput(ControlMetadataSchema, { ...before, ...parsed.input });
+      return {
+        planId: parsed.plan_id,
         payload: merged,
         targetId: parsed.control_id,
         diff: { before, after: merged },
-      },
-    };
+        route: { method: 'PATCH', url: controlUrl(parsed.plan_id, parsed.control_id) },
+      };
+    }
+    case 'change_schedule': {
+      const parsed = parseInput(Args.change_schedule, args);
+      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
+      // The same preview a person gets in the UI; the proposal applies it.
+      const preview = createSchedulePreview(
+        runtime,
+        parsed.plan_id,
+        parsed.control_id,
+        parsed.input,
+        'mcp',
+      );
+      return {
+        planId: parsed.plan_id,
+        payload: { preview_id: preview.preview_id },
+        targetId: parsed.control_id,
+        diff: {
+          before: {
+            schedule: rowToSchedule(control),
+            active_from: control.active_from,
+            active_to: control.active_to,
+          },
+          after: { ...parsed.input, counts: preview.counts, sample: preview.sample },
+        },
+        route: {
+          method: 'POST',
+          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/schedule-apply`,
+        },
+      };
+    }
+    case 'archive_control': {
+      const parsed = parseInput(Args.archive_control, args);
+      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
+      if (control.status === 'archived') {
+        throw new AppError(409, 'control_archived', 'Control already archived');
+      }
+      const superseded = (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM occurrences
+              WHERE control_id = ? AND state = 'open' AND occurrence_date >= ?`,
+          )
+          .get(parsed.control_id, parsed.effective_date) as { n: number }
+      ).n;
+      return {
+        planId: parsed.plan_id,
+        payload: { effective_date: parsed.effective_date },
+        targetId: parsed.control_id,
+        diff: {
+          before: { code: control.code, status: control.status },
+          after: {
+            code: control.code,
+            status: 'archived',
+            effective_date: parsed.effective_date,
+            open_occurrences_superseded: superseded,
+          },
+        },
+        route: {
+          method: 'POST',
+          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/archive`,
+        },
+      };
+    }
+    case 'set_control_clauses': {
+      const parsed = parseInput(Args.set_control_clauses, args);
+      controlInPlan(db, parsed.plan_id, parsed.control_id);
+      return {
+        planId: parsed.plan_id,
+        payload: { clause_ids: parsed.clause_ids },
+        targetId: parsed.control_id,
+        diff: {
+          before: { clause_ids: clausesForControl(db, parsed.control_id) },
+          after: { clause_ids: parsed.clause_ids },
+        },
+        route: {
+          method: 'PUT',
+          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/clauses`,
+        },
+      };
+    }
+    case 'create_clause': {
+      const input = parseInput(Args.create_clause, args);
+      return {
+        planId: null,
+        payload: input,
+        targetId: null,
+        diff: { before: null, after: input },
+        route: { method: 'POST', url: '/api/clauses' },
+      };
+    }
+    case 'set_occurrence': {
+      const parsed = parseInput(Args.set_occurrence, args);
+      const occurrence = occurrenceInPlan(db, parsed.plan_id, parsed.occurrence_id);
+      if (occurrence.state === 'superseded') {
+        throw new AppError(409, 'occurrence_superseded', 'Superseded occurrence cannot be filled');
+      }
+      if (parsed.input.completed_date > runtime.clock.todayParis()) {
+        throw new AppError(422, 'completed_date_in_future', 'Completed date is in the future');
+      }
+      const existing = db
+        .prepare('SELECT * FROM realizations WHERE occurrence_id = ?')
+        .get(parsed.occurrence_id) as Parameters<typeof toRealizationDto>[0] | undefined;
+      return {
+        planId: parsed.plan_id,
+        payload: parsed.input,
+        targetId: parsed.occurrence_id,
+        diff: {
+          before: existing ? toRealizationDto(existing) : null,
+          after: parsed.input,
+        },
+        route: {
+          method: 'PUT',
+          url: `/api/plans/${parsed.plan_id}/occurrences/${parsed.occurrence_id}/status`,
+        },
+      };
+    }
   }
-
-  const parsed = parseInput(SetArgs, args);
-  const occurrence = occurrenceInPlan(db, parsed.plan_id, parsed.occurrence_id);
-  if (occurrence.state === 'superseded') {
-    throw new AppError(409, 'occurrence_superseded', 'Superseded occurrence cannot be filled');
-  }
-  if (parsed.input.completed_date > runtime.clock.todayParis()) {
-    throw new AppError(422, 'completed_date_in_future', 'Completed date is in the future');
-  }
-  const existing = db
-    .prepare('SELECT * FROM realizations WHERE occurrence_id = ?')
-    .get(parsed.occurrence_id) as
-    | Parameters<typeof toRealizationDto>[0]
-    | undefined;
-  return {
-    planId: parsed.plan_id,
-    prepared: {
-      payload: parsed.input,
-      targetId: parsed.occurrence_id,
-      diff: {
-        before: existing ? toRealizationDto(existing) : null,
-        after: parsed.input,
-      },
-    },
-  };
 }
 
 export function createProposal(runtime: Runtime, tool: WriteTool, args: unknown): ProposalDto {
-  const { planId, prepared } = prepare(runtime, tool, args);
-  const plan = planInScope(runtime.db.db, planId);
+  const prepared = prepare(runtime, tool, args);
+  const revision = prepared.planId ? planInScope(runtime.db.db, prepared.planId).data_revision : 0;
   const argumentsHash = hash(prepared.payload);
+  const route = JSON.stringify(prepared.route);
 
   const duplicate = runtime.db.db
     .prepare(
       `SELECT * FROM mcp_proposals
-        WHERE tool = ? AND plan_id = ? AND arguments_hash = ? AND base_plan_revision = ?
-          AND engine_epoch = ? AND state = 'pending'`,
+        WHERE tool = ? AND plan_id IS ? AND arguments_hash = ? AND route_json = ?
+          AND base_plan_revision = ? AND engine_epoch = ? AND state = 'pending'`,
     )
-    .get(tool, planId, argumentsHash, plan.data_revision, runtime.engineEpoch) as
+    .get(tool, prepared.planId, argumentsHash, route, revision, runtime.engineEpoch) as
     | ProposalRow
     | undefined;
   if (duplicate) return toDto(duplicate);
@@ -190,17 +343,18 @@ export function createProposal(runtime: Runtime, tool: WriteTool, args: unknown)
   runtime.db.db
     .prepare(
       `INSERT INTO mcp_proposals
-         (id, plan_id, tool, normalized_arguments_json, diff_json, base_plan_revision,
+         (id, plan_id, tool, normalized_arguments_json, diff_json, route_json, base_plan_revision,
           arguments_hash, engine_epoch, state, expires_at, result_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, ?, ?)`,
     )
     .run(
       id,
-      planId,
+      prepared.planId,
       tool,
       JSON.stringify(prepared.payload),
       JSON.stringify({ ...prepared.diff, target_id: prepared.targetId }),
-      plan.data_revision,
+      route,
+      revision,
       argumentsHash,
       runtime.engineEpoch,
       expiresAt,
@@ -246,32 +400,28 @@ export function rejectProposal(runtime: Runtime, id: string): ProposalDto {
   return toDto(getProposalRow(runtime, id));
 }
 
-function targetRoute(row: ProposalRow, payload: Record<string, unknown>): { method: string; url: string; payload: unknown } {
+/** Route of a proposal; rows written before schema 5 carry no route_json. */
+function targetRoute(row: ProposalRow): Route {
+  if (row.route_json) return JSON.parse(row.route_json) as Route;
   const diff = JSON.parse(row.diff_json) as { target_id?: string | null };
   const targetId = diff.target_id ?? '';
   if (row.tool === 'create_control') {
-    return { method: 'POST', url: `/api/plans/${row.plan_id}/controls`, payload };
+    return { method: 'POST', url: `/api/plans/${row.plan_id}/controls` };
   }
   if (row.tool === 'update_control_metadata') {
-    return {
-      method: 'PATCH',
-      url: `/api/plans/${row.plan_id}/controls/${targetId}`,
-      payload,
-    };
+    return { method: 'PATCH', url: `/api/plans/${row.plan_id}/controls/${targetId}` };
   }
-  return {
-    method: 'PUT',
-    url: `/api/plans/${row.plan_id}/occurrences/${targetId}/status`,
-    payload,
-  };
+  return { method: 'PUT', url: `/api/plans/${row.plan_id}/occurrences/${targetId}/status` };
 }
 
 /**
  * Applies an approved proposal by injecting the exact target business route
- * under the private context (source = mcp, proposal_id). The target route's
- * single synchronous transaction verifies the proposal, mutates, audits and
- * records the consumed result atomically. Replaying an applied proposal returns
- * its stored result without a second mutation.
+ * under the private context (source = mcp, proposal_id). Plan mutations verify
+ * and consume the proposal inside their own transaction; for the others
+ * (creating a plan or a clause, cloning a year, clause links) the proposal is
+ * marked applied right after, still under the exclusive operation gate.
+ * Replaying an applied proposal returns its stored result without a second
+ * mutation.
  */
 export async function approveProposal(
   runtime: Runtime,
@@ -281,16 +431,19 @@ export async function approveProposal(
   return runtime.gate.runExclusive(async () => {
     const row = getProposalRow(runtime, id);
     if (row.state === 'applied') return row.result_json ? JSON.parse(row.result_json) : null;
-    if (row.state !== 'pending') throw new AppError(409, 'proposal_not_pending', 'Proposal is not pending');
+    if (row.state !== 'pending')
+      throw new AppError(409, 'proposal_not_pending', 'Proposal is not pending');
     if (row.engine_epoch !== runtime.engineEpoch) {
       throw new AppError(409, 'proposal_stale', 'Proposal belongs to a previous epoch');
     }
     if (Date.parse(row.expires_at) <= Date.parse(runtime.clock.nowUtc())) {
       throw new AppError(409, 'proposal_expired', 'Proposal expired');
     }
-    const plan = planInScope(runtime.db.db, row.plan_id);
-    if (row.base_plan_revision !== plan.data_revision) {
-      throw new AppError(409, 'proposal_stale', 'Business data changed since proposal');
+    if (row.plan_id) {
+      const plan = planInScope(runtime.db.db, row.plan_id);
+      if (row.base_plan_revision !== plan.data_revision) {
+        throw new AppError(409, 'proposal_stale', 'Business data changed since proposal');
+      }
     }
 
     const payload = JSON.parse(row.normalized_arguments_json) as Record<string, unknown>;
@@ -298,14 +451,14 @@ export async function approveProposal(
       throw new AppError(409, 'proposal_tampered', 'Proposal arguments were altered');
     }
 
-    const target = targetRoute(row, payload);
+    const target = targetRoute(row);
     const response = await runWithPrivateContext(
       { source: 'mcp', operationId: randomUUID(), proposalId: id },
       async () =>
         await app.inject({
-          method: target.method as 'POST' | 'PATCH' | 'PUT',
+          method: target.method,
           url: target.url,
-          payload: target.payload as Record<string, unknown>,
+          payload,
           headers: { host: `${runtime.config.host}:${runtime.config.port}` },
         }),
     );
@@ -317,6 +470,12 @@ export async function approveProposal(
         body.error?.message ?? 'Approval failed',
       );
     }
-    return response.json();
+    const result = response.json() as unknown;
+    runtime.db.db
+      .prepare(
+        "UPDATE mcp_proposals SET state = 'applied', result_json = ?, updated_at = ? WHERE id = ? AND state = 'pending'",
+      )
+      .run(JSON.stringify(result ?? null), runtime.clock.nowUtc(), id);
+    return result;
   });
 }
