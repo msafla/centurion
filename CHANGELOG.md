@@ -6,6 +6,14 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Sécurité
+
+- `unzipper` forcé en 0.12.5 (dépendance d'`exceljs`) : corrige CVE-2026-59972
+  (HIGH, écriture de fichier arbitraire « Zip Slip »), signalée par Trivy sur
+  l'image. L'import XLSX de CENTURION lit le classeur en mémoire et n'appelait
+  pas le lecteur `unzipper` vulnérable ; la correction retire la dépendance
+  vulnérable de l'image.
+
 ## [1.2.0] - 2026-12-06
 
 ### Ajouté
