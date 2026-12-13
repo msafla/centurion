@@ -27,7 +27,7 @@ RUN mkdir -p /data/app && chown 65532:65532 /data /data/app
 # Stage runtime: distroless Node 24 on Debian 13 (trixie, same release as the
 # build stage). No shell, no package manager, non-root user 65532.
 # The Node binary lives at /nodejs/bin/node in distroless nodejs images.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6 AS runtime
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS runtime
 LABEL org.opencontainers.image.source="https://github.com/msafla/centurion" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.title="CENTURION" \
