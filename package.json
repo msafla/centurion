@@ -51,7 +51,7 @@
     "@fastify/cookie": "11.1.5",
     "@fastify/multipart": "10.1.9",
     "@fastify/rate-limit": "11.2.0",
-    "@fastify/static": "10.1.5",
+    "@fastify/static": "11.0.0",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@modelcontextprotocol/client": "2.3.0",
     "@modelcontextprotocol/server": "2.4.0",
