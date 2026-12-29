@@ -175,6 +175,9 @@ jobs:
             echo "No CHANGELOG.md section for ${version}"
             exit 1
           }
+          image="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/docs/social-preview.png"
+          printf '![%s](%s)\n\n' "CENTURION" "$image" | cat - release-notes.md > with-image.md
+          mv with-image.md release-notes.md
 
       - name: Release files pinned to this image digest
         env:
