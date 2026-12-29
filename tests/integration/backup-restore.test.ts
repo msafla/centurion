@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type BetterSqlite3 from 'better-sqlite3';
@@ -100,6 +100,17 @@ describe('backup catalog', () => {
     const backup = openDatabase(backupSqlitePath(dataDir, dto.id));
     handles.push(backup);
     expect(controlCount(backup.db)).toBe(1);
+  });
+
+  it('never reads a backup outside the backup folder', async () => {
+    const { runtime, dataDir } = makeRuntime();
+    const manifest = readManifest(dataDir, (await createBackup(runtime, 'manual')).id);
+    const id = '../planted';
+    copyFileSync(backupSqlitePath(dataDir, manifest?.id ?? ''), join(dataDir, 'planted.sqlite'));
+    writeFileSync(join(dataDir, 'planted.json'), JSON.stringify({ ...manifest, id }));
+
+    expect(readManifest(dataDir, id)).toBeNull();
+    expect(() => createRestorePreview(runtime, id)).toThrow('Backup not found');
   });
 
   it('refuses an unknown, altered or newer-schema source', async () => {

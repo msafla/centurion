@@ -65,7 +65,11 @@ export function writeManifest(dataDir: string, manifest: BackupManifest): void {
   renameSync(tmp, target);
 }
 
+/** The id may come from a request: anything but a UUID could point outside the backup folder. */
+const ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export function readManifest(dataDir: string, id: string): BackupManifest | null {
+  if (!ID_PATTERN.test(id)) return null;
   const path = backupManifestPath(dataDir, id);
   if (!existsSync(path)) return null;
   try {
